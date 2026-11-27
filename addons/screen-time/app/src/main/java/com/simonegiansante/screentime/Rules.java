@@ -81,35 +81,27 @@ final class Rules {
         return false;
     }
 
-    /**
-     * appOverridden: a standing PIN unlock for this exact package lifts the blacklist for it.
-     * scheduleOverridden: a standing PIN unlock lifts both the schedule windows and the quota.
-     */
+    /** The same with no per-app limit and no quota unlock: blacklistOverridden and scheduleOverridden only. */
     static Decision evaluate(String foregroundPackage, Set<String> blacklist, boolean isWeekend, int nowMinutes,
-                              Settings s, int usedSecondsToday, boolean appOverridden, boolean scheduleOverridden) {
+                              Settings s, int usedSecondsToday, boolean blacklistOverridden, boolean scheduleOverridden) {
         return evaluate(foregroundPackage, blacklist, isWeekend, nowMinutes, s, usedSecondsToday, 0, 0,
-                appOverridden, scheduleOverridden);
+                blacklistOverridden, false, scheduleOverridden, false);
     }
 
     /**
-     * appLimitMinutes is this package's own daily limit (0 = none) and appUsedSeconds what it has used today.
-     * The same appOverridden unlock that lifts the blacklist lifts this limit too, for that package only.
+     * Four blocks, each with its own PIN unlock that lifts that block and nothing else: the blacklist for
+     * this package, this package's own daily limit (appLimitMinutes, 0 = none, against appUsedSeconds),
+     * the schedule windows, and the day's overall quota. When two apply at once each needs its own PIN.
      */
     static Decision evaluate(String foregroundPackage, Set<String> blacklist, boolean isWeekend, int nowMinutes,
                               Settings s, int usedSecondsToday, int appLimitMinutes, int appUsedSeconds,
-                              boolean appOverridden, boolean scheduleOverridden) {
-        boolean appLimitBlocked = appLimitMinutes > 0 && appUsedSeconds >= appLimitMinutes * 60 && !appOverridden;
-        boolean appBlocked = blacklist.contains(foregroundPackage) && !appOverridden;
-        boolean scheduleBlocked = false;
-        boolean quotaBlocked = false;
-        if (!scheduleOverridden) {
-            List<Window> windows = isWeekend ? s.weekendWindows : s.weekdayWindows;
-            if (!allowedByWindows(windows, nowMinutes)) {
-                scheduleBlocked = true;
-            } else if (s.quotaMinutes > 0 && usedSecondsToday >= s.quotaMinutes * 60) {
-                quotaBlocked = true;
-            }
-        }
+                              boolean blacklistOverridden, boolean appLimitOverridden,
+                              boolean scheduleOverridden, boolean quotaOverridden) {
+        boolean appLimitBlocked = appLimitMinutes > 0 && appUsedSeconds >= appLimitMinutes * 60 && !appLimitOverridden;
+        boolean appBlocked = blacklist.contains(foregroundPackage) && !blacklistOverridden;
+        List<Window> windows = isWeekend ? s.weekendWindows : s.weekdayWindows;
+        boolean scheduleBlocked = !scheduleOverridden && !allowedByWindows(windows, nowMinutes);
+        boolean quotaBlocked = !quotaOverridden && s.quotaMinutes > 0 && usedSecondsToday >= s.quotaMinutes * 60;
         return new Decision(appBlocked, scheduleBlocked, quotaBlocked, appLimitBlocked);
     }
 

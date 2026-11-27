@@ -220,19 +220,7 @@ public class GuardService extends AccessibilityService {
             locked = false;
             return;
         }
-        long now = System.currentTimeMillis();
-        Rules.Settings s = Prefs.loadSettings(this);
-        Rules.Decision decision = Rules.evaluate(
-                pkg,
-                Prefs.loadBlacklist(this),
-                Prefs.isWeekendToday(),
-                Prefs.nowMinutes(),
-                s,
-                Prefs.usedSecondsToday(this),
-                Prefs.appLimitMinutes(this, pkg),
-                Prefs.appUsedSecondsToday(this, pkg),
-                Prefs.appOverrideUntil(this, pkg) > now,
-                Prefs.scheduleOverrideUntil(this) > now);
+        Rules.Decision decision = Prefs.evaluateNow(this, pkg);
         if (!decision.blocked()) {
             locked = false;
             return;
@@ -268,13 +256,15 @@ public class GuardService extends AccessibilityService {
             List<Rules.Window> windows = Prefs.isWeekendToday() ? s.weekendWindows : s.weekdayWindows;
             int minutes = Rules.minutesUntilScheduleBlock(windows, Prefs.nowMinutes(), WARN_MINUTES);
             if (minutes > 0) warnOnce("schedule:" + day + ":" + (Prefs.nowMinutes() + minutes), R.string.banner_schedule, minutes);
+        }
+        if (Prefs.quotaOverrideUntil(this) <= now) {
             int quotaLeft = s.quotaMinutes * 60 - Prefs.usedSecondsToday(this);
             if (s.quotaMinutes > 0 && quotaLeft > 0 && quotaLeft <= WARN_MINUTES * 60) {
                 warnOnce("quota:" + day, R.string.banner_quota, ceilMinutes(quotaLeft));
             }
         }
         int limit = Prefs.appLimitMinutes(this, pkg);
-        if (limit > 0 && Prefs.appOverrideUntil(this, pkg) <= now) {
+        if (limit > 0 && Prefs.appLimitOverrideUntil(this, pkg) <= now) {
             int left = limit * 60 - Prefs.appUsedSecondsToday(this, pkg);
             if (left > 0 && left <= WARN_MINUTES * 60) warnOnce("app:" + pkg + ":" + day, R.string.banner_app_limit, ceilMinutes(left));
         }

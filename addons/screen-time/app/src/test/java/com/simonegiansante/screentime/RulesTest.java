@@ -73,16 +73,49 @@ public class RulesTest {
     }
 
     @Test
-    public void scheduleOverride_liftsScheduleAndQuota_notTheBlacklist() {
+    public void scheduleOverride_liftsOnlyTheSchedule() {
         Set<String> blacklist = new HashSet<>();
         blacklist.add("com.example.bad");
         Rules.Settings s = new Rules.Settings();
         s.weekdayWindows.add(new Rules.Window(480, 600));
         s.quotaMinutes = 30;
-        Rules.Decision d = Rules.evaluate("com.example.bad", blacklist, false, 900, s, 999_999, false, true);
+        Rules.Decision d = Rules.evaluate("com.example.bad", blacklist, false, 900, s, 999_999, 30, 999_999,
+                false, false, true, false);
         assertTrue(d.appBlocked);
         assertFalse(d.scheduleBlocked);
-        assertFalse(d.quotaBlocked);
+        assertTrue(d.quotaBlocked);
+        assertTrue(d.appLimitBlocked);
+    }
+
+    @Test
+    public void eachOverride_liftsItsOwnBlockOnly() {
+        Set<String> blacklist = new HashSet<>();
+        blacklist.add("com.example.bad");
+        Rules.Settings s = new Rules.Settings();
+        s.weekdayWindows.add(new Rules.Window(480, 600));
+        s.quotaMinutes = 30;
+        Rules.Decision quota = Rules.evaluate("com.example.bad", blacklist, false, 900, s, 999_999, 30, 999_999,
+                false, false, false, true);
+        assertFalse(quota.quotaBlocked);
+        assertTrue(quota.scheduleBlocked && quota.appBlocked && quota.appLimitBlocked);
+        Rules.Decision list = Rules.evaluate("com.example.bad", blacklist, false, 900, s, 999_999, 30, 999_999,
+                true, false, false, false);
+        assertFalse(list.appBlocked);
+        assertTrue(list.scheduleBlocked && list.quotaBlocked && list.appLimitBlocked);
+        Rules.Decision limit = Rules.evaluate("com.example.bad", blacklist, false, 900, s, 999_999, 30, 999_999,
+                false, true, false, false);
+        assertFalse(limit.appLimitBlocked);
+        assertTrue(limit.scheduleBlocked && limit.quotaBlocked && limit.appBlocked);
+    }
+
+    @Test
+    public void quota_blocksOutsideTheWindowsToo_soEachNeedsItsOwnUnlock() {
+        Rules.Settings s = new Rules.Settings();
+        s.weekdayWindows.add(new Rules.Window(480, 600));
+        s.quotaMinutes = 30;
+        Rules.Decision d = Rules.evaluate("com.example.app", NO_BLACKLIST, false, 900, s, 30 * 60, false, false);
+        assertTrue(d.scheduleBlocked);
+        assertTrue(d.quotaBlocked);
     }
 
     @Test
@@ -136,8 +169,8 @@ public class RulesTest {
     @Test
     public void appLimit_blocksOnlyThatAppOnceItsOwnTimeIsUsed() {
         Rules.Settings s = new Rules.Settings();
-        assertFalse(Rules.evaluate("com.example.app", NO_BLACKLIST, false, 600, s, 0, 30, 29 * 60, false, false).blocked());
-        Rules.Decision d = Rules.evaluate("com.example.app", NO_BLACKLIST, false, 600, s, 0, 30, 30 * 60, false, false);
+        assertFalse(Rules.evaluate("com.example.app", NO_BLACKLIST, false, 600, s, 0, 30, 29 * 60, false, false, false, false).blocked());
+        Rules.Decision d = Rules.evaluate("com.example.app", NO_BLACKLIST, false, 600, s, 0, 30, 30 * 60, false, false, false, false);
         assertTrue(d.appLimitBlocked);
         assertFalse(d.appBlocked);
         assertFalse(d.scheduleBlocked);
@@ -146,14 +179,14 @@ public class RulesTest {
     @Test
     public void appLimit_zeroMeansNone_andOverrideLiftsIt() {
         Rules.Settings s = new Rules.Settings();
-        assertFalse(Rules.evaluate("com.example.app", NO_BLACKLIST, false, 600, s, 0, 0, 999_999, false, false).blocked());
-        assertFalse(Rules.evaluate("com.example.app", NO_BLACKLIST, false, 600, s, 0, 30, 999_999, true, false).blocked());
+        assertFalse(Rules.evaluate("com.example.app", NO_BLACKLIST, false, 600, s, 0, 0, 999_999, false, false, false, false).blocked());
+        assertFalse(Rules.evaluate("com.example.app", NO_BLACKLIST, false, 600, s, 0, 30, 999_999, false, true, false, false).blocked());
     }
 
     @Test
-    public void appLimit_isIndependentOfTheScheduleOverride() {
+    public void appLimit_isIndependentOfTheScheduleAndBlacklistOverrides() {
         Rules.Settings s = new Rules.Settings();
-        Rules.Decision d = Rules.evaluate("com.example.app", NO_BLACKLIST, false, 600, s, 0, 30, 31 * 60, false, true);
+        Rules.Decision d = Rules.evaluate("com.example.app", NO_BLACKLIST, false, 600, s, 0, 30, 31 * 60, true, false, true, true);
         assertTrue(d.appLimitBlocked);
     }
 

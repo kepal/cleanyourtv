@@ -16,11 +16,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Full screen, shown over Home whenever GuardService sends an app back. Always explains why and always
- * offers the PIN: a short unlock (15 minutes or 1 hour) or until the next natural reset at midnight. What
- * the PIN actually lifts follows what is blocking right now - the schedule and the quota together
- * (scheduleBlocked or quotaBlocked), the one package that triggered a blacklist hit (appBlocked), or both
- * at once, never more.
+ * Full screen, shown over a blocked app. Always explains why and always offers the PIN: a short unlock
+ * (15 minutes or 1 hour) or the longest one (end of the next window for the schedule, midnight for the
+ * rest). Each block - schedule, overall quota, blacklist, this app's own limit - is lifted on its own:
+ * when two apply at once, the screen shows the first, and after its PIN asks again for the next.
  */
 public class LockActivity extends Activity {
     static final String EXTRA_PACKAGE = "package";
@@ -57,19 +56,7 @@ public class LockActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (pad == null) return;
-        long now = System.currentTimeMillis();
-        String pkg = blockedPackage != null ? blockedPackage : "";
-        Rules.Decision d = Rules.evaluate(
-                pkg,
-                Prefs.loadBlacklist(this),
-                Prefs.isWeekendToday(),
-                Prefs.nowMinutes(),
-                Prefs.loadSettings(this),
-                Prefs.usedSecondsToday(this),
-                Prefs.appLimitMinutes(this, pkg),
-                Prefs.appUsedSecondsToday(this, pkg),
-                Prefs.appOverrideUntil(this, pkg) > now,
-                Prefs.scheduleOverrideUntil(this) > now);
+        Rules.Decision d = Prefs.evaluateNow(this, blockedPackage != null ? blockedPackage : "");
         if (!d.blocked()) {
             finish();
             return;
@@ -141,32 +128,52 @@ public class LockActivity extends Activity {
         setContentView(page);
     }
 
+    // Each block has its own PIN unlock, one at a time, in this order.
+    private static final int SCHEDULE = 0, QUOTA = 1, BLACKLIST = 2, APP_LIMIT = 3, NONE = -1;
+
+    private int current() {
+        if (scheduleBlocked) return SCHEDULE;
+        if (quotaBlocked) return QUOTA;
+        if (appBlocked) return BLACKLIST;
+        if (appLimitBlocked) return APP_LIMIT;
+        return NONE;
+    }
+
+    private int count() {
+        return (scheduleBlocked ? 1 : 0) + (quotaBlocked ? 1 : 0) + (appBlocked ? 1 : 0) + (appLimitBlocked ? 1 : 0);
+    }
+
     private String titleFor() {
-        List<Integer> parts = new ArrayList<>();
-        if (appBlocked) parts.add(R.string.lock_title_app_blocked);
-        if (scheduleBlocked) parts.add(R.string.lock_title_schedule);
-        if (quotaBlocked) parts.add(R.string.lock_title_quota);
-        if (appLimitBlocked) parts.add(R.string.lock_title_app_limit);
-        if (parts.size() == 1) return getString(parts.get(0));
-        return getString(R.string.lock_title_multiple);
+        switch (current()) {
+            case SCHEDULE: return getString(R.string.lock_title_schedule);
+            case QUOTA: return getString(R.string.lock_title_quota);
+            case BLACKLIST: return getString(R.string.lock_title_app_blocked);
+            default: return getString(R.string.lock_title_app_limit);
+        }
     }
 
     private String detailFor() {
         List<String> lines = new ArrayList<>();
-        if (appBlocked) lines.add(getString(R.string.lock_detail_app_blocked));
-        if (scheduleBlocked) {
-            boolean h24 = DateFormat.is24HourFormat(this);
-            Rules.Settings s = Prefs.loadSettings(this);
-            List<Rules.Window> windows = Prefs.isWeekendToday() ? s.weekendWindows : s.weekdayWindows;
-            lines.add(getString(R.string.lock_detail_schedule, Rules.describeWindows(windows, h24)));
+        Rules.Settings s = Prefs.loadSettings(this);
+        switch (current()) {
+            case SCHEDULE: {
+                boolean h24 = DateFormat.is24HourFormat(this);
+                List<Rules.Window> windows = Prefs.isWeekendToday() ? s.weekendWindows : s.weekdayWindows;
+                lines.add(getString(R.string.lock_detail_schedule, Rules.describeWindows(windows, h24)));
+                break;
+            }
+            case QUOTA:
+                lines.add(getString(R.string.lock_detail_quota, s.quotaMinutes));
+                break;
+            case BLACKLIST:
+                lines.add(getString(R.string.lock_detail_app_blocked));
+                break;
+            default:
+                if (blockedPackage != null) {
+                    lines.add(getString(R.string.lock_detail_app_limit, Prefs.appLimitMinutes(this, blockedPackage)));
+                }
         }
-        if (quotaBlocked) {
-            Rules.Settings s = Prefs.loadSettings(this);
-            lines.add(getString(R.string.lock_detail_quota, s.quotaMinutes));
-        }
-        if (appLimitBlocked && blockedPackage != null) {
-            lines.add(getString(R.string.lock_detail_app_limit, Prefs.appLimitMinutes(this, blockedPackage)));
-        }
+        if (count() > 1) lines.add(getString(R.string.lock_blocks_left, count()));
         lines.add(getString(R.string.lock_enter_pin_hint));
         return String.join("\n", lines);
     }
@@ -203,10 +210,10 @@ public class LockActivity extends Activity {
         page.getChildAt(1).requestFocus();
     }
 
-    /** Only the time-of-day schedule is blocking: nothing else resets at midnight, so the longest unlock
-        runs to the end of the next allowed window instead. */
+    /** The block being unlocked is the time-of-day schedule: it does not reset at midnight, so the longest
+        unlock runs to the end of the next allowed window instead. The others are daily and end at midnight. */
     private boolean scheduleOnly() {
-        return scheduleBlocked && !appBlocked && !quotaBlocked && !appLimitBlocked;
+        return current() == SCHEDULE;
     }
 
     private long untilLongest() {
@@ -243,11 +250,30 @@ public class LockActivity extends Activity {
 
     private void unlock(long durationMillis) {
         long until = durationMillis < 0 ? untilLongest() : System.currentTimeMillis() + durationMillis;
-        if (scheduleBlocked || quotaBlocked) {
-            Prefs.setScheduleOverrideUntil(this, until);
+        switch (current()) {
+            case SCHEDULE:
+                Prefs.setScheduleOverrideUntil(this, until);
+                break;
+            case QUOTA:
+                Prefs.setQuotaOverrideUntil(this, until);
+                break;
+            case BLACKLIST:
+                if (blockedPackage != null) Prefs.setAppOverrideUntil(this, blockedPackage, until);
+                break;
+            case APP_LIMIT:
+                if (blockedPackage != null) Prefs.setAppLimitOverrideUntil(this, blockedPackage, until);
+                break;
+            default:
         }
-        if ((appBlocked || appLimitBlocked) && blockedPackage != null) {
-            Prefs.setAppOverrideUntil(this, blockedPackage, until);
+        // Only that one block is lifted: if another still applies, it asks for the PIN again, here.
+        Rules.Decision d = Prefs.evaluateNow(this, blockedPackage != null ? blockedPackage : "");
+        if (d.blocked()) {
+            appBlocked = d.appBlocked;
+            scheduleBlocked = d.scheduleBlocked;
+            quotaBlocked = d.quotaBlocked;
+            appLimitBlocked = d.appLimitBlocked;
+            showLock();
+            return;
         }
         reopenBlockedApp();
         finish();

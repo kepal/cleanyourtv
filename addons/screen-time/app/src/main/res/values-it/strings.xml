@@ -37,6 +37,7 @@
     <string name="row_window_add">+ Aggiungi fascia</string>
     <string name="row_quota">Limite giornaliero</string>
     <string name="row_quota_detail">Tempo totale consentito al giorno, fuori dalla Home. 0 = nessun limite.</string>
+    <string name="lock_blocks_left">Ci sono %1$d blocchi attivi: il PIN sblocca solo questo, poi chiede di nuovo per il successivo.</string>
     <string name="row_usage">Uso di oggi</string>
     <string name="row_usage_detail">Il tempo contato oggi per ogni app e l\'ultima cosa vista dal controllo.</string>
     <string name="usage_total">Tutte le app oggi: %1$s</string>

@@ -37,6 +37,7 @@
     <string name="row_window_add">+ Add a window</string>
     <string name="row_quota">Daily limit</string>
     <string name="row_quota_detail">Total screen time allowed per day, outside Home. 0 = no limit.</string>
+    <string name="lock_blocks_left">%1$d blocks apply right now: the PIN lifts only this one, then asks again for the next.</string>
     <string name="row_usage">Today\'s usage</string>
     <string name="row_usage_detail">Time counted today for each app, and the last thing the guard saw.</string>
     <string name="usage_total">All apps today: %1$s</string>

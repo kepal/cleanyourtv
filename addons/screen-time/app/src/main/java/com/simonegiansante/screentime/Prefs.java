@@ -213,7 +213,43 @@ final class Prefs {
         p.edit().putString("usage_day", day).putInt("usage_seconds", current + seconds).apply();
     }
 
-    /** A correct PIN lifts the schedule and the quota together, until this moment (epoch millis, 0 = none active). */
+    /** What blocks this package right now, with every stored setting, usage count and unlock applied. */
+    static Rules.Decision evaluateNow(Context c, String pkg) {
+        long now = System.currentTimeMillis();
+        return Rules.evaluate(
+                pkg,
+                loadBlacklist(c),
+                isWeekendToday(),
+                nowMinutes(),
+                loadSettings(c),
+                usedSecondsToday(c),
+                appLimitMinutes(c, pkg),
+                appUsedSecondsToday(c, pkg),
+                appOverrideUntil(c, pkg) > now,
+                appLimitOverrideUntil(c, pkg) > now,
+                scheduleOverrideUntil(c) > now,
+                quotaOverrideUntil(c) > now);
+    }
+
+    /** A correct PIN on a quota block lifts the day's overall quota only, until this moment. */
+    static long quotaOverrideUntil(Context c) {
+        return of(c).getLong("quota_override_until", 0L);
+    }
+
+    static void setQuotaOverrideUntil(Context c, long untilMillis) {
+        of(c).edit().putLong("quota_override_until", untilMillis).apply();
+    }
+
+    /** A correct PIN on an app-limit block lifts that one app's daily limit only, until this moment. */
+    static long appLimitOverrideUntil(Context c, String packageName) {
+        return of(c).getLong("app_limit_override_" + packageName, 0L);
+    }
+
+    static void setAppLimitOverrideUntil(Context c, String packageName, long untilMillis) {
+        of(c).edit().putLong("app_limit_override_" + packageName, untilMillis).apply();
+    }
+
+    /** A correct PIN on a schedule block lifts the time windows only, until this moment (epoch millis, 0 = none active). */
     static long scheduleOverrideUntil(Context c) {
         return of(c).getLong("schedule_override_until", 0L);
     }
@@ -222,7 +258,7 @@ final class Prefs {
         of(c).edit().putLong("schedule_override_until", untilMillis).apply();
     }
 
-    /** The same, but for one blacklisted package only; never lifts the schedule or the quota. */
+    /** The same, but for the blacklist of one package only; never lifts its limit, the schedule or the quota. */
     static long appOverrideUntil(Context c, String packageName) {
         return of(c).getLong("app_override_" + packageName, 0L);
     }
