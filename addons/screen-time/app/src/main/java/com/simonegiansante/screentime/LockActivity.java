@@ -28,6 +28,19 @@ public class LockActivity extends Activity {
     static final String EXTRA_QUOTA_BLOCKED = "quota_blocked";
     static final String EXTRA_APP_LIMIT_BLOCKED = "app_limit_blocked";
 
+    /** True while this screen is actually in front (between onResume and onPause), for GuardService. */
+    private static volatile boolean showing = false;
+
+    static boolean isShowing() {
+        return showing;
+    }
+
+    @Override
+    protected void onPause() {
+        showing = false;
+        super.onPause();
+    }
+
     private boolean appBlocked, scheduleBlocked, quotaBlocked, appLimitBlocked;
     private String blockedPackage;
     private TextView error;
@@ -55,6 +68,7 @@ public class LockActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        showing = true;
         if (pad == null) return;
         Rules.Decision d = Prefs.evaluateNow(this, blockedPackage != null ? blockedPackage : "");
         if (!d.blocked()) {

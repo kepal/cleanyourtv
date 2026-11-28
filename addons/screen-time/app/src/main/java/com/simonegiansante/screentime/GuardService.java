@@ -45,6 +45,12 @@ public class GuardService extends AccessibilityService {
         a blocked app that keeps trying to reclaim focus must not relaunch the lock screen on top
         of itself over and over. */
     private boolean locked = false;
+    /** When the lock screen was last launched (elapsedRealtime), and a second look shortly after: if the
+        blocked app covered it again without a new window event, the look launches it once more. */
+    private long lastLockLaunch = 0L;
+    private final Runnable recheck = () -> {
+        if (!foregroundPackage.isEmpty() && !ALWAYS_ALLOWED.contains(foregroundPackage)) check(foregroundPackage);
+    };
     /** Warnings already shown, so each one appears once rather than on every tick. */
     private final Set<String> warned = new HashSet<>();
     private Banner banner;
@@ -225,14 +231,30 @@ public class GuardService extends AccessibilityService {
             locked = false;
             return;
         }
-        if (locked) return;
         locked = true;
-
         main.removeCallbacks(tick);
         tickPending = false;
         accountedAt = 0L;
         holdAwake(false);
         if (banner != null) banner.hide();
+
+        // Whether the lock screen is really on top, not whether it was launched: an app that opens
+        // through a trampoline (YouTube's ShellActivity) can put its main window over the lock screen
+        // a fraction of a second after it appeared, and a "launched already" flag then let it through.
+        main.removeCallbacks(recheck);
+        if (LockActivity.isShowing()) {
+            // Up now, but the app may still be reaching for the front: look again shortly.
+            main.postDelayed(recheck, 1500L);
+            return;
+        }
+        long nowClock = SystemClock.elapsedRealtime();
+        if (nowClock - lastLockLaunch < 800L) {
+            // Just launched: let it come up, then look again.
+            main.postDelayed(recheck, 1000L);
+            return;
+        }
+        lastLockLaunch = nowClock;
+        main.postDelayed(recheck, 1500L);
         // No trip through Home first: the lock screen goes straight over the blocked app, which saves
         // Home's own transition. LockActivity sends the person to Home itself when it is dismissed.
         Intent lock = new Intent(this, LockActivity.class);
@@ -285,6 +307,7 @@ public class GuardService extends AccessibilityService {
     @Override
     public void onDestroy() {
         main.removeCallbacks(tick);
+        main.removeCallbacks(recheck);
         holdAwake(false);
         try {
             unregisterReceiver(screen);
