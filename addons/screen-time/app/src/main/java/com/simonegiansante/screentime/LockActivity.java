@@ -102,43 +102,53 @@ public class LockActivity extends Activity {
     private void showLock() {
         pad = null;
         float dp = getResources().getDisplayMetrics().density;
+        // Two columns, the way a TV screen is shaped: the reason on the left, the PIN pad on the right.
+        // Stacked in one column they ran past the bottom of a 1080p screen.
         LinearLayout page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
+        page.setOrientation(LinearLayout.HORIZONTAL);
         page.setGravity(Gravity.CENTER);
         page.setBackgroundColor(0xFF0E1420);
-        page.setPadding(0, 0, 0, Math.round(24 * dp));
+        int side = Math.round(48 * dp);
+        page.setPadding(side, Math.round(24 * dp), side, Math.round(24 * dp));
+
+        LinearLayout text = new LinearLayout(this);
+        text.setOrientation(LinearLayout.VERTICAL);
+        text.setGravity(Gravity.CENTER);
+        page.addView(text, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         ImageView badge = new ImageView(this);
         badge.setImageResource(R.drawable.ic_foreground);
         int badgeSize = Math.round(64 * dp);
         LinearLayout.LayoutParams badgeParams = new LinearLayout.LayoutParams(badgeSize, badgeSize);
         badgeParams.bottomMargin = Math.round(12 * dp);
-        page.addView(badge, badgeParams);
+        text.addView(badge, badgeParams);
 
         TextView title = new TextView(this);
         title.setTextSize(26);
         title.setTextColor(0xFFFFFFFF);
         title.setGravity(Gravity.CENTER);
         title.setText(titleFor());
-        page.addView(title, matchWidthWrap());
+        text.addView(title, matchWidthWrap());
 
         TextView detail = new TextView(this);
         detail.setTextSize(15);
         detail.setTextColor(0xFF8B949E);
         detail.setGravity(Gravity.CENTER);
-        detail.setPadding(Math.round(32 * dp), Math.round(8 * dp), Math.round(32 * dp), Math.round(24 * dp));
+        detail.setPadding(Math.round(16 * dp), Math.round(8 * dp), Math.round(16 * dp), Math.round(12 * dp));
         detail.setText(detailFor());
-        page.addView(detail, matchWidthWrap());
+        text.addView(detail, matchWidthWrap());
 
         error = new TextView(this);
         error.setTextSize(14);
         error.setTextColor(0xFFE05555);
         error.setGravity(Gravity.CENTER);
         error.setPadding(0, 0, 0, Math.round(8 * dp));
-        page.addView(error, matchWidthWrap());
+        text.addView(error, matchWidthWrap());
 
         pad = new PinPad(this, this::onPinEntered);
-        page.addView(pad, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams padParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        padParams.leftMargin = Math.round(48 * dp);
+        page.addView(pad, padParams);
         setContentView(page);
     }
 

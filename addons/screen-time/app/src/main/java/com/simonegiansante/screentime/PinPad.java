@@ -52,8 +52,8 @@ final class PinPad extends LinearLayout {
         GridLayout grid = new GridLayout(context);
         grid.setColumnCount(3);
         grid.setRowCount(4);
-        int keySize = Math.round(64 * dp);
-        int margin = Math.round(6 * dp);
+        int keySize = Math.round(58 * dp);
+        int margin = Math.round(5 * dp);
         String[] labels = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"};
         for (String label : labels) {
             if (label.isEmpty()) {
@@ -83,7 +83,7 @@ final class PinPad extends LinearLayout {
             grid.addView(key, lp);
         }
         LayoutParams gridParams = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        gridParams.topMargin = Math.round(20 * dp);
+        gridParams.topMargin = Math.round(12 * dp);
         addView(grid, gridParams);
     }
 
