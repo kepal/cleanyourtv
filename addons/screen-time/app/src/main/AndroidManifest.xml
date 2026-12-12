@@ -75,7 +75,10 @@
             android:name=".LockActivity"
             android:exported="false"
             android:launchMode="singleTask"
+            android:taskAffinity="com.simonegiansante.screentime.lock"
             android:excludeFromRecents="true" />
+        <!-- Its own task: closed after the PIN, the screen underneath comes back (the TV's settings), not this
+             app's settings screen, which would share the task otherwise. -->
 
         <service
             android:name=".GuardService"

@@ -64,7 +64,8 @@ result "Install" $? "$(tail -1 "$OUT/install.txt")"
 sh settings put secure enabled_accessibility_services "$PKG/.GuardService"
 sh settings put secure accessibility_enabled 1
 sleep 5
-sh dumpsys accessibility | grep -q "$PKG" ; result "Guard (Accessibility) bound" $?
+# Android 8 and 9 list the service by its label, later versions by its package.
+sh dumpsys accessibility | grep -q -e "$PKG" -e "Screen Time"; result "Guard (Accessibility) bound" $?
 
 HOMES=$(sh cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME | grep / | sed 's#/.*##; s/ //g' | sort -u | tr '\n' ' ')
 TESTPKG=$(sh cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER \
@@ -115,8 +116,15 @@ if [ -n "$TESTPKG" ]; then
     sh monkey -p "$TESTPKG" -c android.intent.category.LEANBACK_LAUNCHER 1 > /dev/null 2>&1
     wait_front LockActivity; result "An app is blocked while everything is paused ($TESTPKG)" $?
     shot 14-lock-paused
-    digits $PIN
-    wait_front "$TESTPKG" 15; result "The PIN lifts the pause and the app comes back" $? "$(front | tail -1 | sed 's/^ *//')"
+    # The pause goes with the PIN. Other blocks may follow (the emulator's clock is UTC, often outside the
+    # default hours): each asks for the PIN again and then for how long, as on a real TV.
+    screens=0
+    for i in 1 2 3 4; do
+        front | grep -q LockActivity || break
+        screens=$((screens + 1))
+        if has_text "for how long?"; then key DPAD_CENTER; sleep 3; else digits $PIN; fi
+    done
+    wait_front "$TESTPKG" 15; result "The PIN lifts the pause and the app comes back" $? "$screens lock screens; $(front | tail -1 | sed 's/^ *//')"
     shot 15-app-after-pin
     leave
 else
@@ -128,7 +136,7 @@ sh am start -a android.settings.SETTINGS > /dev/null
 wait_front LockActivity
 digits $PIN
 shot 16-unlock-duration
-has_text "Unlock the settings for how long"; result "After the PIN, the screen asks for how long" $?
+has_text "Unlock the settings for how long?"; result "After the PIN, the screen asks for how long" $?
 key DPAD_CENTER
 sleep 3
 front | grep -q -e LockActivity -e "$PKG"; [ $? != 0 ]; result "Settings open after choosing 15 minutes" $? "$(front | tail -1 | sed 's/^ *//')"

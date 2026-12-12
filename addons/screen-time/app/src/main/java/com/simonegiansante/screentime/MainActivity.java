@@ -50,7 +50,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
+        // Brought back from the background (Home, then the tile again) the activity is not created anew, so
+        // the PIN is asked here too once the visit has ended, not only in onCreate.
+        boolean stillIn = Session.isUnlocked();
         Session.started();
+        if (!stillIn && Prefs.hasPin(this) && currentPad == null) showGate();
     }
 
     @Override
@@ -119,6 +123,7 @@ public class MainActivity extends Activity {
 
     private void showGate() {
         pendingPin = null;
+        changingPin = false;
         if (Prefs.hasPin(this)) {
             showPinScreen(R.string.gate_enter_pin, null, PinPad.LENGTH, this::onGatePinEntered, forgotButton());
         } else {
