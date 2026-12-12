@@ -26,7 +26,7 @@ import java.util.Set;
 public class GuardService extends AccessibilityService {
     private static final int TICK_SECONDS = 20;
     private static final int WARN_MINUTES = 5;
-    /** Never evaluated: this app itself, and the launcher that Home must always be able to reach. */
+    /** Never evaluated: this app itself, and every Home app (added when the service starts). */
     static final Set<String> ALWAYS_ALLOWED = new HashSet<>();
 
     static {
@@ -97,6 +97,9 @@ public class GuardService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         ALWAYS_ALLOWED.add(getPackageName());
+        // Whatever Home this TV has (the maker's own launcher, Google TV's, CleanYourTV's) is never blocked:
+        // a blocked Home would leave nowhere to go back to.
+        ALWAYS_ALLOWED.addAll(SettingsApps.homePackages(this));
         banner = new Banner(this);
         PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
         awake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "screentime:guard");

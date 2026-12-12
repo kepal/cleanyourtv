@@ -212,6 +212,6 @@
     <string name="lock_title_settings">The settings are protected</string>
     <string name="lock_detail_settings">From here the limits could be switched off or apps uninstalled. A parent\'s PIN is needed.</string>
     <string name="lock_name_settings">the settings</string>
-    <string name="lock_duration_title_settings">For how long do you unlock the settings?</string>
+    <string name="lock_duration_title_settings">Unlock the settings for how long?</string>
     <string name="pin_wait_minutes">Too many tries. Try again in %1$d min.</string>
 </resources>

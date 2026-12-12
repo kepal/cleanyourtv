@@ -33,6 +33,20 @@ final class SettingsApps {
         cache = null;
     }
 
+    /**
+     * The apps that really act as Home. Settings often carries a FallbackHome too (a Sony BRAVIA's
+     * com.android.tv.settings does), shown only while the TV boots: it is declared with a negative priority,
+     * and it must not make Settings count as Home.
+     */
+    static Set<String> homePackages(Context c) {
+        Set<String> out = new HashSet<>();
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        for (ResolveInfo ri : c.getPackageManager().queryIntentActivities(home, 0)) {
+            if (ri.priority >= 0) out.add(ri.activityInfo.packageName);
+        }
+        return out;
+    }
+
     private static Set<String> discover(Context c) {
         PackageManager pm = c.getPackageManager();
         Uri self = Uri.parse("package:" + c.getPackageName());
@@ -49,8 +63,7 @@ final class SettingsApps {
             for (ResolveInfo ri : pm.queryIntentActivities(ask, 0)) out.add(ri.activityInfo.packageName);
         }
         // Never Home, nor the system's own UI: blocking those would leave the TV with nothing to go back to.
-        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
-        for (ResolveInfo ri : pm.queryIntentActivities(home, 0)) out.remove(ri.activityInfo.packageName);
+        out.removeAll(homePackages(c));
         out.remove(c.getPackageName());
         out.remove("android");
         out.remove("com.android.systemui");
