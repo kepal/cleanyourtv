@@ -24,22 +24,11 @@ final class SettingsPane extends MainActivity.Pane {
         page.addView(Ui.bold(a, a.getString(R.string.nav_settings), 30, Ui.TEXT));
 
         Rules.Settings s = Prefs.loadSettings(a);
-        TextView[] quotaValue = new TextView[1];
-        LinearLayout quota = row("quota", a.getString(R.string.row_quota), a.getString(R.string.row_quota_detail),
-                quotaText(s.quotaMinutes), Ui.ACCENT_SOFT, quotaValue);
-        quota.setFocusable(true);
-        quota.setOnKeyListener((x, code, e) -> {
-            if (code != KeyEvent.KEYCODE_DPAD_LEFT && code != KeyEvent.KEYCODE_DPAD_RIGHT) return false;
-            if (e.getAction() == KeyEvent.ACTION_DOWN) {
-                Rules.Settings now = Prefs.loadSettings(a);
-                now.quotaMinutes += code == KeyEvent.KEYCODE_DPAD_LEFT ? -Rules.QUOTA_STEP : Rules.QUOTA_STEP;
-                Prefs.saveSettings(a, now);
-                quotaValue[0].setText(quotaText(now.quotaMinutes));
-            }
-            return true;
-        });
-        page.addView(quota, Ui.top(a, Ui.fillWidth(), 18));
-        first = quota;
+        LinearLayout weekday = quotaRow("quotaWeekday", a.getString(R.string.row_quota_weekday), s.quotaWeekday, false);
+        page.addView(weekday, Ui.top(a, Ui.fillWidth(), 18));
+        first = weekday;
+        page.addView(quotaRow("quotaWeekend", a.getString(R.string.row_quota_weekend), s.quotaWeekend, true),
+                Ui.top(a, Ui.fillWidth(), 8));
 
         LinearLayout pin = row("pin", a.getString(R.string.row_change_pin), a.getString(R.string.row_change_pin_detail),
                 "›", Ui.TEXT2, null);
@@ -71,6 +60,26 @@ final class SettingsPane extends MainActivity.Pane {
         page.addView(Ui.space(a), new LinearLayout.LayoutParams(1, 0, 1f));
         page.addView(Ui.text(a, a.getString(R.string.hint_settings), 12, Ui.TEXT4));
         return page;
+    }
+
+    /** The overall daily limit of weekdays or of the weekend: Left/Right, 5 minutes at a time. */
+    private LinearLayout quotaRow(String tag, String label, int minutes, boolean weekend) {
+        TextView[] value = new TextView[1];
+        LinearLayout row = row(tag, label, a.getString(R.string.row_quota_detail), quotaText(minutes), Ui.ACCENT_SOFT, value);
+        row.setFocusable(true);
+        row.setOnKeyListener((x, code, e) -> {
+            if (code != KeyEvent.KEYCODE_DPAD_LEFT && code != KeyEvent.KEYCODE_DPAD_RIGHT) return false;
+            if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                Rules.Settings now = Prefs.loadSettings(a);
+                int step = code == KeyEvent.KEYCODE_DPAD_LEFT ? -Rules.QUOTA_STEP : Rules.QUOTA_STEP;
+                if (weekend) now.quotaWeekend += step;
+                else now.quotaWeekday += step;
+                Prefs.saveSettings(a, now);
+                value[0].setText(quotaText(weekend ? now.quotaWeekend : now.quotaWeekday));
+            }
+            return true;
+        });
+        return row;
     }
 
     private String quotaText(int minutes) {

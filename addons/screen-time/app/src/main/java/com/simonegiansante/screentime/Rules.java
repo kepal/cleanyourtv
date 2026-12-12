@@ -51,8 +51,14 @@ final class Rules {
 
     static final class Settings {
         final List<Window> windows = new ArrayList<>();
-        /** Minutes of screen time allowed per day; 0 means no quota. */
-        int quotaMinutes = 0;
+        /** Minutes of screen time allowed per day, Monday to Friday and on Saturday and Sunday; 0 means no quota. */
+        int quotaWeekday = 0;
+        int quotaWeekend = 0;
+
+        /** The overall daily limit that applies on that day (MON..SUN). */
+        int quotaOn(int day) {
+            return day >= SAT ? quotaWeekend : quotaWeekday;
+        }
 
         /** The windows that apply on that day (MON..SUN). None means no schedule restriction that day. */
         List<Window> windowsOn(int day) {
@@ -65,7 +71,8 @@ final class Rules {
 
         Settings clamped() {
             for (Window w : windows) clampWindow(w);
-            quotaMinutes = clamp(round(quotaMinutes, QUOTA_STEP), 0, DAY_MINUTES);
+            quotaWeekday = clamp(round(quotaWeekday, QUOTA_STEP), 0, DAY_MINUTES);
+            quotaWeekend = clamp(round(quotaWeekend, QUOTA_STEP), 0, DAY_MINUTES);
             return this;
         }
     }
@@ -145,7 +152,8 @@ final class Rules {
         boolean appLimitBlocked = appLimitMinutes > 0 && appUsedSeconds >= appLimitMinutes * 60 && !appLimitOverridden;
         boolean appBlocked = blacklist.contains(foregroundPackage) && !blacklistOverridden;
         boolean scheduleBlocked = !scheduleOverridden && !allowedByWindows(s.windowsOn(day), nowMinutes);
-        boolean quotaBlocked = !quotaOverridden && s.quotaMinutes > 0 && usedSecondsToday >= s.quotaMinutes * 60;
+        int quota = s.quotaOn(day);
+        boolean quotaBlocked = !quotaOverridden && quota > 0 && usedSecondsToday >= quota * 60;
         return new Decision(appBlocked, scheduleBlocked, quotaBlocked, appLimitBlocked, lockAll);
     }
 

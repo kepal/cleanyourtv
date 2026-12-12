@@ -40,10 +40,11 @@
     <string name="today_ring_today">oggi</string>
     <string name="today_left">Restano %1$s</string>
     <string name="today_quota_done">Tempo di oggi finito</string>
-    <string name="today_quota_detail">Del limite giornaliero di %1$s. Avviso sullo schermo 5 minuti prima.</string>
+    <string name="today_quota_detail_weekday">Del limite dei giorni feriali, %1$s. Avviso sullo schermo 5 minuti prima.</string>
+    <string name="today_quota_detail_weekend">Del limite del weekend, %1$s. Avviso sullo schermo 5 minuti prima.</string>
     <string name="today_quota_lifted">Limite giornaliero sbloccato fino alle %1$s.</string>
     <string name="today_no_quota">Nessun limite giornaliero</string>
-    <string name="today_no_quota_detail">Il tempo usato oggi in tutto. Il limite si imposta in Impostazioni.</string>
+    <string name="today_no_quota_detail">Il tempo usato oggi in tutto. I limiti di feriali e weekend si impostano in Impostazioni.</string>
     <string name="today_top_apps">Più usate oggi</string>
     <string name="today_app_with_limit">%1$s · limite %2$s</string>
     <string name="today_grant_label">Concedi tempo extra su tutto, solo per oggi</string>
@@ -125,8 +126,9 @@
     <string name="app_limit_none">Nessun limite</string>
 
     <!-- Settings -->
-    <string name="row_quota">Limite giornaliero totale</string>
-    <string name="row_quota_detail">Tempo consentito al giorno su tutte le app e gli ingressi insieme, fuori dalla Home. ◀ ▶ a passi di 5 minuti.</string>
+    <string name="row_quota_weekday">Limite giornaliero · feriali</string>
+    <string name="row_quota_weekend">Limite giornaliero · weekend</string>
+    <string name="row_quota_detail">Tempo totale al giorno su tutte le app e gli ingressi insieme, fuori dalla Home. ◀ ▶ a passi di 5 minuti.</string>
     <string name="quota_unlimited">Nessun limite</string>
     <string name="row_change_pin">Cambia PIN</string>
     <string name="row_change_pin_detail">Lo stesso PIN apre questa app e sblocca la schermata di blocco.</string>

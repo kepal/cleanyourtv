@@ -40,10 +40,11 @@
     <string name="today_ring_today">today</string>
     <string name="today_left">%1$s left</string>
     <string name="today_quota_done">Today\'s time is used up</string>
-    <string name="today_quota_detail">Of the %1$s daily limit. A warning shows 5 minutes before.</string>
+    <string name="today_quota_detail_weekday">Of the %1$s weekday limit. A warning shows 5 minutes before.</string>
+    <string name="today_quota_detail_weekend">Of the %1$s weekend limit. A warning shows 5 minutes before.</string>
     <string name="today_quota_lifted">Daily limit unlocked until %1$s.</string>
     <string name="today_no_quota">No daily limit</string>
-    <string name="today_no_quota_detail">All the time used today. The limit is set in Settings.</string>
+    <string name="today_no_quota_detail">All the time used today. The weekday and weekend limits are set in Settings.</string>
     <string name="today_top_apps">Used most today</string>
     <string name="today_app_with_limit">%1$s · limit %2$s</string>
     <string name="today_grant_label">Give extra time on everything, today only</string>
@@ -125,8 +126,9 @@
     <string name="app_limit_none">No limit</string>
 
     <!-- Settings -->
-    <string name="row_quota">Overall daily limit</string>
-    <string name="row_quota_detail">Time allowed per day across all apps and inputs together, outside Home. ◀ ▶ in 5-minute steps.</string>
+    <string name="row_quota_weekday">Daily limit · weekdays</string>
+    <string name="row_quota_weekend">Daily limit · weekend</string>
+    <string name="row_quota_detail">Total time per day across all apps and inputs together, outside Home. ◀ ▶ in 5-minute steps.</string>
     <string name="quota_unlimited">No limit</string>
     <string name="row_change_pin">Change PIN</string>
     <string name="row_change_pin_detail">The same PIN opens this app and unlocks the lock screen.</string>

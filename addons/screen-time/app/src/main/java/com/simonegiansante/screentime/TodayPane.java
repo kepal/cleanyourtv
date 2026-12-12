@@ -175,16 +175,18 @@ final class TodayPane extends MainActivity.Pane {
         Ui.Ring ring = new Ui.Ring(a);
         TextView title, detail;
         String hours = Ui.minutes(a, used);
-        if (s.quotaMinutes > 0) {
-            int left = s.quotaMinutes * 60 - used;
-            float f = used / (float) (s.quotaMinutes * 60);
+        int quota = s.quotaOn(Prefs.scheduleDay(a));
+        if (quota > 0) {
+            int left = quota * 60 - used;
+            float f = used / (float) (quota * 60);
             boolean lifted = Prefs.quotaOverrideUntil(a) > now;
             int color = left <= 0 && !lifted ? Ui.RED : f >= 0.8f ? Ui.ORANGE : Ui.ACCENT;
-            ring.set(f, color, hours, a.getString(R.string.today_ring_of, Ui.limit(a, s.quotaMinutes)));
+            ring.set(f, color, hours, a.getString(R.string.today_ring_of, Ui.limit(a, quota)));
             title = Ui.medium(a, left > 0 ? a.getString(R.string.today_left, Ui.minutes(a, left))
                     : a.getString(R.string.today_quota_done), 17, Ui.TEXT);
             detail = Ui.text(a, lifted ? a.getString(R.string.today_quota_lifted, Ui.clockAt(a, Prefs.quotaOverrideUntil(a)))
-                    : a.getString(R.string.today_quota_detail, Ui.limit(a, s.quotaMinutes)), 12, Ui.TEXT2);
+                    : a.getString(Prefs.scheduleDay(a) >= Rules.SAT ? R.string.today_quota_detail_weekend
+                    : R.string.today_quota_detail_weekday, Ui.limit(a, quota)), 12, Ui.TEXT2);
         } else {
             ring.set(0f, Ui.ACCENT, hours, a.getString(R.string.today_ring_today));
             title = Ui.medium(a, a.getString(R.string.today_no_quota), 17, Ui.TEXT);

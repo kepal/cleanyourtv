@@ -246,7 +246,7 @@ public class LockActivity extends Activity {
                 return getString(R.string.lock_detail_schedule, Rules.describeWindows(windows, h24));
             }
             case QUOTA:
-                return getString(R.string.lock_detail_quota, Ui.limit(this, s.quotaMinutes));
+                return getString(R.string.lock_detail_quota, Ui.limit(this, s.quotaOn(Prefs.scheduleDay(this))));
             case BLACKLIST:
                 return getString(R.string.lock_detail_app_blocked);
             default: {

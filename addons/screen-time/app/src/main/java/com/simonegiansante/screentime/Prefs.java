@@ -43,7 +43,10 @@ final class Prefs {
             s.windows.add(new Rules.Window(8 * 60, 20 * 60, Rules.WEEKDAYS));
             s.windows.add(new Rules.Window(9 * 60, 21 * 60, Rules.WEEKEND));
         }
-        s.quotaMinutes = p.getInt("quota_minutes", s.quotaMinutes);
+        // "quota_minutes" was the one limit for every day up to 0.30: it stays the weekday one, and the
+        // weekend starts out equal to it.
+        s.quotaWeekday = p.getInt("quota_minutes", s.quotaWeekday);
+        s.quotaWeekend = p.getInt("quota_weekend_minutes", s.quotaWeekday);
         return s.clamped();
     }
 
@@ -58,7 +61,8 @@ final class Prefs {
 
     static void saveSettings(Context c, Rules.Settings s) {
         s.clamped();
-        SharedPreferences.Editor e = of(c).edit().putInt("quota_minutes", s.quotaMinutes);
+        SharedPreferences.Editor e = of(c).edit().putInt("quota_minutes", s.quotaWeekday)
+                .putInt("quota_weekend_minutes", s.quotaWeekend);
         e.putInt("win_count", s.windows.size());
         for (int i = 0; i < s.windows.size(); i++) {
             Rules.Window w = s.windows.get(i);

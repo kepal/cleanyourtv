@@ -317,8 +317,9 @@ public class GuardService extends AccessibilityService {
             if (minutes > 0) warnOnce("schedule:" + day + ":" + (Prefs.nowMinutes() + minutes), R.string.banner_schedule, minutes);
         }
         if (Prefs.quotaOverrideUntil(this) <= now) {
-            int quotaLeft = s.quotaMinutes * 60 - Prefs.usedSecondsToday(this);
-            if (s.quotaMinutes > 0 && quotaLeft > 0 && quotaLeft <= WARN_MINUTES * 60) {
+            int quota = s.quotaOn(Prefs.scheduleDay(this));
+            int quotaLeft = quota * 60 - Prefs.usedSecondsToday(this);
+            if (quota > 0 && quotaLeft > 0 && quotaLeft <= WARN_MINUTES * 60) {
                 warnOnce("quota:" + day, R.string.banner_quota, ceilMinutes(quotaLeft));
             }
         }
