@@ -341,7 +341,7 @@ final class Prefs {
     /** What blocks this package right now, with every stored setting, usage count and unlock applied. */
     static Rules.Decision evaluateNow(Context c, String pkg) {
         long now = System.currentTimeMillis();
-        if (Rules.isProtected(pkg)) return Rules.evaluateProtected(isProtectSettings(c), settingsOverrideUntil(c) > now);
+        if (SettingsApps.isProtected(c, pkg)) return Rules.evaluateProtected(isProtectSettings(c), settingsOverrideUntil(c) > now);
         return Rules.evaluate(
                 pkg,
                 loadBlacklist(c),

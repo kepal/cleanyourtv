@@ -25,18 +25,18 @@ final class Rules {
     static final int ALL_DAYS = 0b1111111;
 
     /**
-     * The TV's own settings and the system's install/uninstall dialogs. With settings protection on they ask
-     * for the PIN, so the guard cannot be switched off in Accessibility, nor this app uninstalled. Picture,
-     * sound and input menus of the TV maker live in other packages and stay free.
+     * Android's own settings and install/uninstall dialogs. With settings protection on they ask for the
+     * PIN, so the guard cannot be switched off in Accessibility, nor this app uninstalled. The TV maker's own
+     * settings app is found on the TV itself, see SettingsApps.
      */
-    private static final Set<String> PROTECTED = new java.util.HashSet<>(java.util.Arrays.asList(
+    static final Set<String> KNOWN_SETTINGS = new java.util.HashSet<>(java.util.Arrays.asList(
             "com.android.tv.settings",
             "com.android.settings",
             "com.google.android.packageinstaller",
             "com.android.packageinstaller"));
 
     static boolean isProtected(String pkg) {
-        return pkg != null && PROTECTED.contains(pkg);
+        return pkg != null && KNOWN_SETTINGS.contains(pkg);
     }
 
     /**

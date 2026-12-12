@@ -398,7 +398,7 @@ public class LockActivity extends Activity {
             return;
         }
         // The settings page or uninstall dialog is still underneath: just step aside.
-        if (!Rules.isProtected(blockedPackage)) reopenBlockedApp();
+        if (!SettingsApps.isProtected(this, blockedPackage)) reopenBlockedApp();
         finish();
     }
 

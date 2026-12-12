@@ -27,7 +27,7 @@ public class GuardService extends AccessibilityService {
     private static final int TICK_SECONDS = 20;
     private static final int WARN_MINUTES = 5;
     /** Never evaluated: this app itself, and the launcher that Home must always be able to reach. */
-    private static final Set<String> ALWAYS_ALLOWED = new HashSet<>();
+    static final Set<String> ALWAYS_ALLOWED = new HashSet<>();
 
     static {
         ALWAYS_ALLOWED.add("com.gathin.tvhome");
@@ -63,6 +63,15 @@ public class GuardService extends AccessibilityService {
     private Banner banner;
 
     private PowerManager.WakeLock awake;
+    /** An app installed, updated or removed: which apps are settings, and which are real apps, may change. */
+    private final BroadcastReceiver packages = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            SettingsApps.forget();
+            realApps.clear();
+        }
+    };
+
     private final BroadcastReceiver screen = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
@@ -95,6 +104,11 @@ public class GuardService extends AccessibilityService {
         IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         f.addAction(Intent.ACTION_SCREEN_ON);
         registerReceiver(screen, f);
+        IntentFilter pf = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
+        pf.addAction(Intent.ACTION_PACKAGE_REPLACED);
+        pf.addAction(Intent.ACTION_PACKAGE_REMOVED);
+        pf.addDataScheme("package");
+        registerReceiver(packages, pf);
         if (Inputs.canReadLogs(this)) {
             inputWatcher = new Inputs.LogWatcher(id -> main.post(() -> onTvInput(id)));
             inputWatcher.start();
@@ -202,8 +216,8 @@ public class GuardService extends AccessibilityService {
     }
 
     /** Whether time in this package counts: not this app, not the launcher, not the TV's settings. */
-    private static boolean counted(String pkg) {
-        return !pkg.isEmpty() && !ALWAYS_ALLOWED.contains(pkg) && !Rules.isProtected(pkg);
+    private boolean counted(String pkg) {
+        return !pkg.isEmpty() && !ALWAYS_ALLOWED.contains(pkg) && !SettingsApps.isProtected(this, pkg);
     }
 
     private final java.util.Map<String, Boolean> realApps = new java.util.HashMap<>();
@@ -211,7 +225,7 @@ public class GuardService extends AccessibilityService {
     /** An app that can be opened from a launcher (leanback or ordinary), or one of the always-allowed
         packages that must still be seen to reset the counting. */
     private boolean isRealApp(String pkg) {
-        if (ALWAYS_ALLOWED.contains(pkg) || Rules.isProtected(pkg)) return true;
+        if (ALWAYS_ALLOWED.contains(pkg) || SettingsApps.isProtected(this, pkg)) return true;
         Boolean cached = realApps.get(pkg);
         if (cached != null) return cached;
         android.content.pm.PackageManager pm = getPackageManager();
@@ -356,6 +370,7 @@ public class GuardService extends AccessibilityService {
         holdAwake(false);
         try {
             unregisterReceiver(screen);
+            unregisterReceiver(packages);
         } catch (RuntimeException ignored) {
         }
         if (banner != null) banner.hide();
