@@ -35,7 +35,14 @@ public class GuardService extends AccessibilityService {
     }
 
     private final Handler main = new Handler(Looper.getMainLooper());
+    /** What usage and limits are counted against: the package in front, or "input:<port>" for the TV app on an HDMI input. */
     private String foregroundPackage = "";
+    /** The package really in front, as the last window event said. */
+    private String rawForeground = "";
+    /** The input the TV app last logged, and each input id's key (null for the tuner). */
+    private String currentInputId = null;
+    private final java.util.Map<String, String> inputKeys = new java.util.HashMap<>();
+    private Inputs.LogWatcher inputWatcher;
     private final Runnable tick = this::onTick;
     private boolean tickPending = false;
     /** Clock time (elapsedRealtime) up to which usage is already counted; 0 while no counted app is in front. */
@@ -88,6 +95,10 @@ public class GuardService extends AccessibilityService {
         IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         f.addAction(Intent.ACTION_SCREEN_ON);
         registerReceiver(screen, f);
+        if (Inputs.canReadLogs(this)) {
+            inputWatcher = new Inputs.LogWatcher(id -> main.post(() -> onTvInput(id)));
+            inputWatcher.start();
+        }
     }
 
     /** While a counted app is in front the CPU is kept awake, so the tick keeps firing even when the
@@ -121,10 +132,33 @@ public class GuardService extends AccessibilityService {
         // own while an app plays. It is not an app the person opened, and counting it as "the app in
         // front" took the time away from the real one. Only packages with a launcher entry count.
         if (!isRealApp(pkg.toString())) return;
-        // The time up to this event belongs to the app that was in front until now.
+        rawForeground = pkg.toString();
+        switchTo(effective(rawForeground));
+    }
+
+    /** The TV app counts as the external input it is showing (an HDMI port), when the log says one. */
+    private String effective(String raw) {
+        if (!Inputs.TV_APP.equals(raw) || currentInputId == null) return raw;
+        String key = inputKeys.get(currentInputId);
+        if (key == null && !inputKeys.containsKey(currentInputId)) {
+            key = Inputs.keyFor(this, currentInputId);
+            inputKeys.put(currentInputId, key);
+        }
+        return key != null ? key : raw;
+    }
+
+    /** The TV app changed input with no window event: move the counting to the new input. */
+    private void onTvInput(String inputId) {
+        if (inputId.equals(currentInputId)) return;
+        currentInputId = inputId;
+        if (Inputs.TV_APP.equals(rawForeground)) switchTo(effective(rawForeground));
+    }
+
+    private void switchTo(String now) {
+        // The time up to this moment belongs to the app that was in front until now.
         account();
         String previous = foregroundPackage;
-        foregroundPackage = pkg.toString();
+        foregroundPackage = now;
         if (!previous.equals(foregroundPackage)) Prefs.setLastEvent(this, foregroundPackage);
         if (ALWAYS_ALLOWED.contains(foregroundPackage)) {
             accountedAt = 0L;
@@ -308,6 +342,7 @@ public class GuardService extends AccessibilityService {
     public void onDestroy() {
         main.removeCallbacks(tick);
         main.removeCallbacks(recheck);
+        if (inputWatcher != null) inputWatcher.shutdown();
         holdAwake(false);
         try {
             unregisterReceiver(screen);

@@ -308,6 +308,18 @@ public class LockActivity extends Activity {
         package has no ordinary launch intent to reopen (so this never falls through to whatever the
         system picks instead, which could be this app's own Settings). */
     private void reopenBlockedApp() {
+        if (Inputs.isInputKey(blockedPackage)) {
+            // An HDMI input: back to it through the TV app, as the launcher's Inputs pill does.
+            Intent view = new Intent(Intent.ACTION_VIEW,
+                    android.media.tv.TvContract.buildChannelUriForPassthroughInput(Inputs.inputIdOf(blockedPackage)));
+            view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                startActivity(view);
+                return;
+            } catch (RuntimeException ignored) {
+                // No app opens it: fall through to Home.
+            }
+        }
         Intent launch = blockedPackage != null ? getPackageManager().getLaunchIntentForPackage(blockedPackage) : null;
         if (launch != null) {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

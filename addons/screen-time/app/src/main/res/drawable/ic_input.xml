@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An external input (HDMI port): a screen with an arrow coming in. Own art. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp" android:height="40dp"
+    android:viewportWidth="40" android:viewportHeight="40">
+    <path android:fillColor="#22314D" android:pathData="M6,4h28a4,4 0,0 1,4 4v28a4,4 0,0 1,-4 4h-28a4,4 0,0 1,-4 -4v-28a4,4 0,0 1,4 -4z" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2.4" android:fillColor="#00000000"
+        android:pathData="M10,11h20a2,2 0,0 1,2 2v12a2,2 0,0 1,-2 2h-20a2,2 0,0 1,-2 -2v-12a2,2 0,0 1,2 -2z" />
+    <path android:strokeColor="#3D7EFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M14,19h11M21,15l4,4l-4,4" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M16,32h8" />
+</vector>

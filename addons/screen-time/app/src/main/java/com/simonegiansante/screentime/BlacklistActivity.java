@@ -56,6 +56,14 @@ public class BlacklistActivity extends Activity {
         hint.setTextColor(0xFF8B949E);
         hint.setPadding(0, Math.round(4 * dp), 0, Math.round(16 * dp));
         page.addView(hint);
+        if (!Inputs.ports(this).isEmpty() && !Inputs.canReadLogs(this)) {
+            TextView grant = new TextView(this);
+            grant.setText(R.string.inputs_need_grant);
+            grant.setTextSize(13);
+            grant.setTextColor(0xFFE0A855);
+            grant.setPadding(0, 0, 0, Math.round(12 * dp));
+            page.addView(grant);
+        }
 
         ScrollView scroll = new ScrollView(this);
         LinearLayout rows = new LinearLayout(this);
@@ -149,7 +157,18 @@ public class BlacklistActivity extends Activity {
         }
     }
 
+    /** The TV's HDMI and AV ports first, then every launchable app. */
     private List<AppEntry> launchableApps() {
+        List<AppEntry> out = new ArrayList<>();
+        Drawable inputIcon = getDrawable(R.drawable.ic_input);
+        for (android.media.tv.TvInputInfo info : Inputs.ports(this)) {
+            out.add(new AppEntry(Inputs.PREFIX + info.getId(), Inputs.label(this, info), inputIcon));
+        }
+        out.addAll(apps());
+        return out;
+    }
+
+    private List<AppEntry> apps() {
         PackageManager pm = getPackageManager();
         Intent leanback = new Intent(Intent.ACTION_MAIN).addCategory("android.intent.category.LEANBACK_LAUNCHER");
         Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);

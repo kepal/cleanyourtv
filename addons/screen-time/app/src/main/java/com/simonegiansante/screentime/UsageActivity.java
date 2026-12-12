@@ -145,6 +145,7 @@ public class UsageActivity extends Activity {
     }
 
     private String labelOf(String pkg) {
+        if (Inputs.isInputKey(pkg)) return Inputs.label(this, pkg);
         try {
             PackageManager pm = getPackageManager();
             return pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();

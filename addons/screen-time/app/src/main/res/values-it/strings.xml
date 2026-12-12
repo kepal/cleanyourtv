@@ -38,12 +38,13 @@
     <string name="row_quota">Limite giornaliero</string>
     <string name="row_quota_detail">Tempo totale consentito al giorno, fuori dalla Home. 0 = nessun limite.</string>
     <string name="lock_blocks_left">Ci sono %1$d blocchi attivi: il PIN sblocca solo questo, poi chiede di nuovo per il successivo.</string>
+    <string name="inputs_need_grant">Per contare e limitare gli ingressi HDMI, una volta via ADB: adb shell pm grant com.simonegiansante.screentime android.permission.READ_LOGS, poi riavvia la TV.</string>
     <string name="row_usage">Uso di oggi</string>
     <string name="row_usage_detail">Il tempo contato oggi per ogni app e l\'ultima cosa vista dal controllo.</string>
     <string name="usage_total">Tutte le app oggi: %1$s</string>
     <string name="usage_none">Ancora nulla di conteggiato oggi.</string>
     <string name="usage_seen">Ultima finestra vista: %1$s alle %2$s    Ultimo conteggio: %3$s alle %4$s</string>
-    <string name="row_blacklist">App: blocchi e limiti</string>
+    <string name="row_blacklist">App e ingressi: blocchi e limiti</string>
     <string name="row_blacklist_detail">Il PIN può comunque sbloccarne una, per un tempo scelto, dalla schermata di blocco.</string>
     <string name="row_change_pin">Cambia PIN</string>
     <string name="quota_unlimited">Nessun limite</string>
