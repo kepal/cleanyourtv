@@ -298,4 +298,15 @@ public class RulesTest {
         s.quotaWeekend = 0;
         assertFalse(Rules.evaluate("com.example.app", NO_BLACKLIST, Rules.SUN, 600, s, 999_999, false, false).quotaBlocked);
     }
+
+    @Test
+    public void settings_areProtectedOnlyByTheirOwnSwitchAndUnlock() {
+        assertTrue(Rules.isProtected("com.android.tv.settings"));
+        assertTrue(Rules.isProtected("com.google.android.packageinstaller"));
+        assertFalse(Rules.isProtected("com.sony.dtv.tvx"));
+        assertFalse(Rules.isProtected(null));
+        assertTrue(Rules.evaluateProtected(true, false).settingsBlocked);
+        assertFalse(Rules.evaluateProtected(true, true).blocked());
+        assertFalse(Rules.evaluateProtected(false, false).blocked());
+    }
 }

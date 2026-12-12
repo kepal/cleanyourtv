@@ -25,6 +25,21 @@ final class Rules {
     static final int ALL_DAYS = 0b1111111;
 
     /**
+     * The TV's own settings and the system's install/uninstall dialogs. With settings protection on they ask
+     * for the PIN, so the guard cannot be switched off in Accessibility, nor this app uninstalled. Picture,
+     * sound and input menus of the TV maker live in other packages and stay free.
+     */
+    private static final Set<String> PROTECTED = new java.util.HashSet<>(java.util.Arrays.asList(
+            "com.android.tv.settings",
+            "com.android.settings",
+            "com.google.android.packageinstaller",
+            "com.android.packageinstaller"));
+
+    static boolean isProtected(String pkg) {
+        return pkg != null && PROTECTED.contains(pkg);
+    }
+
+    /**
      * One allowed time-of-day range, on the days in its mask. start == end means the whole day. A range that
      * runs past midnight (22:00-01:00) covers both ends of each of its days, as it always has: the early
      * hours of a Tuesday are allowed by Tuesday's own 22:00-01:00, not by Monday's.
@@ -86,18 +101,26 @@ final class Rules {
         final boolean appLimitBlocked;
         /** A parent pressed "Block everything now" and has not unlocked it yet. */
         final boolean lockAllBlocked;
+        /** The TV's settings or an install dialog, while settings protection is on and not unlocked. */
+        final boolean settingsBlocked;
 
         Decision(boolean appBlocked, boolean scheduleBlocked, boolean quotaBlocked, boolean appLimitBlocked,
                  boolean lockAllBlocked) {
+            this(appBlocked, scheduleBlocked, quotaBlocked, appLimitBlocked, lockAllBlocked, false);
+        }
+
+        Decision(boolean appBlocked, boolean scheduleBlocked, boolean quotaBlocked, boolean appLimitBlocked,
+                 boolean lockAllBlocked, boolean settingsBlocked) {
             this.appBlocked = appBlocked;
             this.scheduleBlocked = scheduleBlocked;
             this.quotaBlocked = quotaBlocked;
             this.appLimitBlocked = appLimitBlocked;
             this.lockAllBlocked = lockAllBlocked;
+            this.settingsBlocked = settingsBlocked;
         }
 
         boolean blocked() {
-            return appBlocked || scheduleBlocked || quotaBlocked || appLimitBlocked || lockAllBlocked;
+            return appBlocked || scheduleBlocked || quotaBlocked || appLimitBlocked || lockAllBlocked || settingsBlocked;
         }
     }
 
@@ -155,6 +178,14 @@ final class Rules {
         int quota = s.quotaOn(day);
         boolean quotaBlocked = !quotaOverridden && quota > 0 && usedSecondsToday >= quota * 60;
         return new Decision(appBlocked, scheduleBlocked, quotaBlocked, appLimitBlocked, lockAll);
+    }
+
+    /**
+     * The TV's settings follow none of the other rules (no schedule, no limit, never counted, not lifted by
+     * extra time): only settings protection, lifted by its own PIN unlock.
+     */
+    static Decision evaluateProtected(boolean protectionOn, boolean overridden) {
+        return new Decision(false, false, false, false, false, protectionOn && !overridden);
     }
 
     /**

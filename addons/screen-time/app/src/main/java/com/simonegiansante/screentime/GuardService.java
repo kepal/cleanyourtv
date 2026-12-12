@@ -74,7 +74,7 @@ public class GuardService extends AccessibilityService {
                 tickPending = false;
                 holdAwake(false);
             } else if (Intent.ACTION_SCREEN_ON.equals(intent.getAction())
-                    && !foregroundPackage.isEmpty() && !ALWAYS_ALLOWED.contains(foregroundPackage) && !locked) {
+                    && counted(foregroundPackage) && !locked) {
                 accountedAt = SystemClock.elapsedRealtime();
                 holdAwake(true);
                 if (!tickPending) {
@@ -160,7 +160,7 @@ public class GuardService extends AccessibilityService {
         String previous = foregroundPackage;
         foregroundPackage = now;
         if (!previous.equals(foregroundPackage)) Prefs.setLastEvent(this, foregroundPackage);
-        if (ALWAYS_ALLOWED.contains(foregroundPackage)) {
+        if (!counted(foregroundPackage)) {
             accountedAt = 0L;
             main.removeCallbacks(tick);
             tickPending = false;
@@ -189,7 +189,7 @@ public class GuardService extends AccessibilityService {
         Measured on the clock, not counted in ticks, so how often the tick fires does not change it. */
     private void account() {
         long now = SystemClock.elapsedRealtime();
-        if (accountedAt == 0L || ALWAYS_ALLOWED.contains(foregroundPackage) || foregroundPackage.isEmpty()) {
+        if (accountedAt == 0L || !counted(foregroundPackage)) {
             return;
         }
         long seconds = (now - accountedAt) / 1000L;
@@ -201,12 +201,17 @@ public class GuardService extends AccessibilityService {
         Prefs.addAppUsedSeconds(this, foregroundPackage, counted);
     }
 
+    /** Whether time in this package counts: not this app, not the launcher, not the TV's settings. */
+    private static boolean counted(String pkg) {
+        return !pkg.isEmpty() && !ALWAYS_ALLOWED.contains(pkg) && !Rules.isProtected(pkg);
+    }
+
     private final java.util.Map<String, Boolean> realApps = new java.util.HashMap<>();
 
     /** An app that can be opened from a launcher (leanback or ordinary), or one of the always-allowed
         packages that must still be seen to reset the counting. */
     private boolean isRealApp(String pkg) {
-        if (ALWAYS_ALLOWED.contains(pkg)) return true;
+        if (ALWAYS_ALLOWED.contains(pkg) || Rules.isProtected(pkg)) return true;
         Boolean cached = realApps.get(pkg);
         if (cached != null) return cached;
         android.content.pm.PackageManager pm = getPackageManager();
@@ -235,20 +240,20 @@ public class GuardService extends AccessibilityService {
             holdAwake(false);
             // Keep looking now and then without holding the CPU: a set that wakes without a window event
             // or a screen-on broadcast would otherwise never be counted again.
-            if (!locked && !ALWAYS_ALLOWED.contains(foregroundPackage)) {
+            if (!locked && counted(foregroundPackage)) {
                 main.postDelayed(tick, 60_000L);
                 tickPending = true;
             }
             return;
         }
-        if (accountedAt == 0L && !locked && !foregroundPackage.isEmpty() && !ALWAYS_ALLOWED.contains(foregroundPackage)) {
+        if (accountedAt == 0L && !locked && counted(foregroundPackage)) {
             accountedAt = SystemClock.elapsedRealtime();
         }
         account();
         Prefs.setLastTick(this, foregroundPackage);
         check(foregroundPackage);
         if (!locked) warnIfClose(foregroundPackage);
-        if (!locked && !ALWAYS_ALLOWED.contains(foregroundPackage)) {
+        if (!locked && counted(foregroundPackage)) {
             holdAwake(true);
             main.postDelayed(tick, TICK_SECONDS * 1000L);
             tickPending = true;
@@ -298,6 +303,7 @@ public class GuardService extends AccessibilityService {
         lock.putExtra(LockActivity.EXTRA_QUOTA_BLOCKED, decision.quotaBlocked);
         lock.putExtra(LockActivity.EXTRA_APP_LIMIT_BLOCKED, decision.appLimitBlocked);
         lock.putExtra(LockActivity.EXTRA_LOCK_ALL, decision.lockAllBlocked);
+        lock.putExtra(LockActivity.EXTRA_SETTINGS, decision.settingsBlocked);
         lock.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         startActivity(lock);
     }
@@ -305,7 +311,7 @@ public class GuardService extends AccessibilityService {
     /** A banner over the app, never taking focus, when the schedule, the day's limit or this app's limit
         is within WARN_MINUTES of blocking, so the block does not land in the middle of a video. */
     private void warnIfClose(String pkg) {
-        if (ALWAYS_ALLOWED.contains(pkg) || banner == null) return;
+        if (!counted(pkg) || banner == null) return;
         long now = System.currentTimeMillis();
         // Extra time given from the home screen lifts everything: nothing is about to block.
         if (Prefs.grantAllUntil(this) > now) return;

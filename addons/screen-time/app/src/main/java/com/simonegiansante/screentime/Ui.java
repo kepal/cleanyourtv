@@ -185,6 +185,12 @@ final class Ui {
     }
 
     /** "2 h", "1 h 30 min", "45 min": a limit in whole minutes. */
+    /** "Try again in 40 s" under a minute, in whole minutes above. */
+    static String pinWait(Context c, int seconds) {
+        return seconds < 60 ? c.getString(R.string.pin_wait, seconds)
+                : c.getString(R.string.pin_wait_minutes, (seconds + 59) / 60);
+    }
+
     static String limit(Context c, int minutes) {
         return minutes % 60 == 0 && minutes >= 60 ? c.getString(R.string.fmt_hours, minutes / 60) : minutes(c, minutes * 60);
     }

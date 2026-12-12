@@ -23,21 +23,29 @@ final class PinPad extends LinearLayout {
     }
 
     private final StringBuilder entered = new StringBuilder();
-    private final View[] dots = new View[LENGTH];
+    private final int length;
+    private final View[] dots;
     private final Listener listener;
     private Button firstKey;
 
     PinPad(Context context, Listener listener) {
+        this(context, LENGTH, listener);
+    }
+
+    /** A pad for a code of another length (the 8-digit recovery code). */
+    PinPad(Context context, int length, Listener listener) {
         super(context);
         this.listener = listener;
+        this.length = length;
+        this.dots = new View[length];
         setOrientation(VERTICAL);
         setGravity(Gravity.CENTER_HORIZONTAL);
 
         LinearLayout dotsRow = new LinearLayout(context);
         dotsRow.setOrientation(HORIZONTAL);
         dotsRow.setGravity(Gravity.CENTER_HORIZONTAL);
-        int dotSize = Ui.dp(context, 14);
-        for (int i = 0; i < LENGTH; i++) {
+        int dotSize = Ui.dp(context, length > LENGTH ? 12 : 14);
+        for (int i = 0; i < length; i++) {
             View dot = new View(context);
             LayoutParams lp = new LayoutParams(dotSize, dotSize);
             lp.leftMargin = lp.rightMargin = Ui.dp(context, 7);
@@ -90,10 +98,10 @@ final class PinPad extends LinearLayout {
     }
 
     private void digit(String d) {
-        if (entered.length() >= LENGTH) return;
+        if (entered.length() >= length) return;
         entered.append(d);
         refresh();
-        if (entered.length() == LENGTH) {
+        if (entered.length() == length) {
             String pin = entered.toString();
             listener.onPinEntered(pin);
         }
@@ -132,7 +140,7 @@ final class PinPad extends LinearLayout {
 
     private void refresh() {
         Context c = getContext();
-        for (int i = 0; i < LENGTH; i++) {
+        for (int i = 0; i < length; i++) {
             boolean filled = i < entered.length();
             GradientDrawable g = new GradientDrawable();
             g.setShape(GradientDrawable.OVAL);

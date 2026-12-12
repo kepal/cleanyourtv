@@ -2,6 +2,7 @@ package com.simonegiansante.screentime;
 
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -20,12 +21,20 @@ final class SettingsPane extends MainActivity.Pane {
 
     @Override
     View build() {
+        LinearLayout outer = Ui.column(a);
+        outer.addView(Ui.bold(a, a.getString(R.string.nav_settings), 30, Ui.TEXT));
+        // Seven rows do not fit a 1080p screen: they scroll, the title and the hint stay.
+        android.widget.ScrollView scroll = new android.widget.ScrollView(a);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setClipToPadding(false);
         LinearLayout page = Ui.column(a);
-        page.addView(Ui.bold(a, a.getString(R.string.nav_settings), 30, Ui.TEXT));
+        page.setPadding(0, Ui.dp(a, 2), 0, Ui.dp(a, 4));
+        scroll.addView(page);
+        outer.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         Rules.Settings s = Prefs.loadSettings(a);
         LinearLayout weekday = quotaRow("quotaWeekday", a.getString(R.string.row_quota_weekday), s.quotaWeekday, false);
-        page.addView(weekday, Ui.top(a, Ui.fillWidth(), 18));
+        page.addView(weekday, Ui.top(a, Ui.fillWidth(), 14));
         first = weekday;
         page.addView(quotaRow("quotaWeekend", a.getString(R.string.row_quota_weekend), s.quotaWeekend, true),
                 Ui.top(a, Ui.fillWidth(), 8));
@@ -35,11 +44,29 @@ final class SettingsPane extends MainActivity.Pane {
         Ui.focusable(pin, a::changePin);
         page.addView(pin, Ui.top(a, Ui.fillWidth(), 8));
 
+        boolean hasCode = Prefs.hasRecoveryCode(a);
+        LinearLayout recovery = row("recovery", a.getString(R.string.row_recovery), a.getString(R.string.row_recovery_detail),
+                a.getString(hasCode ? R.string.state_on : R.string.state_missing), hasCode ? Ui.GREEN : Ui.ORANGE, null);
+        Ui.focusable(recovery, () -> a.showRecoveryCode(() -> a.openSettingsAgain("recovery")));
+        page.addView(recovery, Ui.top(a, Ui.fillWidth(), 8));
+
+        boolean protect = Prefs.isProtectSettings(a);
+        LinearLayout protectRow = row("protect", a.getString(R.string.row_protect), a.getString(R.string.row_protect_detail),
+                a.getString(protect ? R.string.state_on : R.string.state_off), protect ? Ui.GREEN : Ui.ORANGE, null);
+        Ui.focusable(protectRow, () -> {
+            Prefs.setProtectSettings(a, !Prefs.isProtectSettings(a));
+            a.refresh();
+        });
+        page.addView(protectRow, Ui.top(a, Ui.fillWidth(), 8));
+
         boolean guard = a.isGuardServiceEnabled();
         LinearLayout guardRow = row("guard", a.getString(R.string.row_guard),
-                a.getString(guard ? R.string.row_guard_on_detail : R.string.guard_disabled_warning),
+                a.getString(guard ? R.string.row_guard_on_detail : R.string.row_guard_off_detail),
                 a.getString(guard ? R.string.state_on : R.string.state_off), guard ? Ui.GREEN : Ui.RED, null);
-        guardRow.setFocusable(true);
+        Ui.focusable(guardRow, () -> {
+            if (a.isGuardServiceEnabled()) a.openAccessibility();
+            else a.showSetup(MainActivity.SETTINGS);
+        });
         page.addView(guardRow, Ui.top(a, Ui.fillWidth(), 8));
 
         boolean logs = Inputs.canReadLogs(a);
@@ -57,9 +84,8 @@ final class SettingsPane extends MainActivity.Pane {
         }
         page.addView(Ui.text(a, a.getString(R.string.settings_version, version), 12, Ui.TEXT4), Ui.top(a, Ui.wrap(), 14));
 
-        page.addView(Ui.space(a), new LinearLayout.LayoutParams(1, 0, 1f));
-        page.addView(Ui.text(a, a.getString(R.string.hint_settings), 12, Ui.TEXT4));
-        return page;
+        outer.addView(Ui.text(a, a.getString(R.string.hint_settings), 12, Ui.TEXT4), Ui.top(a, Ui.wrap(), 8));
+        return outer;
     }
 
     /** The overall daily limit of weekdays or of the weekend: Left/Right, 5 minutes at a time. */

@@ -30,6 +30,10 @@ public class MainActivity extends Activity {
     private PinPad currentPad;
     /** True while the PIN screens are up for "Change PIN" (Back returns to Settings rather than closing). */
     private boolean changingPin;
+    /** Back on a full-screen step (the recovery code, the setup) does this rather than closing the app. */
+    private Runnable stepBack;
+    /** While the setup step is up: coming back from Accessibility with the guard on moves on by itself. */
+    private Runnable afterSetup;
 
     private LinearLayout[] navItems;
     private FrameLayout content;
@@ -59,6 +63,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (afterSetup != null && isGuardServiceEnabled()) {
+            Runnable next = afterSetup;
+            afterSetup = null;
+            next.run();
+            return;
+        }
         if (pane != null && currentPad == null) refresh();
     }
 
@@ -86,6 +96,12 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (stepBack != null) {
+            Runnable r = stepBack;
+            stepBack = null;
+            r.run();
+            return;
+        }
         if (changingPin) {
             changingPin = false;
             showShell(SETTINGS);
@@ -104,10 +120,45 @@ public class MainActivity extends Activity {
     private void showGate() {
         pendingPin = null;
         if (Prefs.hasPin(this)) {
-            showPinScreen(R.string.gate_enter_pin, null, this::onGatePinEntered);
+            showPinScreen(R.string.gate_enter_pin, null, PinPad.LENGTH, this::onGatePinEntered, forgotButton());
         } else {
             showPinScreen(R.string.gate_create_pin, null, this::onCreateFirstDigitsEntered);
         }
+    }
+
+    /** Under the gate's pad: the way in for a parent who forgot the PIN. */
+    private View forgotButton() {
+        TextView b = Ui.medium(this, getString(R.string.gate_forgot), 13, Ui.TEXT2);
+        b.setGravity(Gravity.CENTER);
+        int h = Ui.dp(this, 14), v = Ui.dp(this, 8);
+        b.setPadding(h, v, h, v);
+        b.setBackground(Ui.focusCard(this, Ui.CARD, 10));
+        b.setTag("forgot");
+        Ui.focusable(b, this::showRecoveryEntry);
+        return b;
+    }
+
+    private void showRecoveryEntry() {
+        stepBack = this::showGate;
+        if (!Prefs.hasRecoveryCode(this)) {
+            showMessage(R.string.recovery_enter_title, getString(R.string.recovery_none), R.string.recovery_back, this::showGate);
+            return;
+        }
+        showPinScreen(R.string.recovery_enter_title, null, Prefs.RECOVERY_LENGTH, (code, error, pad) -> {
+            Prefs.Attempt r = Prefs.tryRecoveryCode(this, code);
+            if (r == Prefs.Attempt.OK) {
+                stepBack = null;
+                Session.unlock();
+                // In: a new PIN, then a new code to replace this one.
+                pendingPin = null;
+                showPinScreen(R.string.gate_create_pin, getString(R.string.recovery_ok), this::onCreateFirstDigitsEntered);
+                return;
+            }
+            int wait = Prefs.pinWaitSeconds(this);
+            error.setText(wait > 0 ? Ui.pinWait(this, wait) : getString(R.string.recovery_wrong));
+            pad.reset();
+        }, null);
+        stepBack = this::showGate;
     }
 
     void changePin() {
@@ -117,11 +168,12 @@ public class MainActivity extends Activity {
     }
 
     private void onGatePinEntered(String pin, TextView error, PinPad pad) {
-        if (Prefs.checkPin(this, pin)) {
+        if (Prefs.tryPin(this, pin) == Prefs.Attempt.OK) {
             Session.unlock();
             showShell(TODAY);
         } else {
-            error.setText(R.string.lock_wrong_pin);
+            int wait = Prefs.pinWaitSeconds(this);
+            error.setText(wait > 0 ? Ui.pinWait(this, wait) : getString(R.string.lock_wrong_pin));
             pad.reset();
         }
     }
@@ -138,7 +190,17 @@ public class MainActivity extends Activity {
             Session.unlock();
             boolean wasChange = changingPin;
             changingPin = false;
-            showShell(wasChange ? SETTINGS : TODAY);
+            if (wasChange && Prefs.hasRecoveryCode(this)) {
+                showShell(SETTINGS);
+                return;
+            }
+            // A first PIN, one set after the recovery code was used, or an older install that never had a
+            // code: a new code, then (the first time) switching the guard on.
+            showRecoveryCode(() -> {
+                if (wasChange) showShell(SETTINGS);
+                else if (isGuardServiceEnabled()) showShell(TODAY);
+                else showSetup(TODAY);
+            });
         } else {
             pendingPin = null;
             showPinScreen(R.string.gate_create_pin, getString(R.string.gate_pins_differ), this::onCreateFirstDigitsEntered);
@@ -150,7 +212,13 @@ public class MainActivity extends Activity {
     }
 
     private void showPinScreen(int titleRes, String detail, PinStep step) {
+        showPinScreen(titleRes, detail, PinPad.LENGTH, step, null);
+    }
+
+    private void showPinScreen(int titleRes, String detail, int length, PinStep step, View footer) {
         pane = null;
+        stepBack = null;
+        afterSetup = null;
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setGravity(Gravity.CENTER);
@@ -172,11 +240,121 @@ public class MainActivity extends Activity {
         card.addView(error, Ui.top(this, Ui.wrap(), 8));
 
         PinPad[] holder = new PinPad[1];
-        holder[0] = new PinPad(this, pin -> step.onEntered(pin, error, holder[0]));
+        holder[0] = new PinPad(this, length, pin -> step.onEntered(pin, error, holder[0]));
         currentPad = holder[0];
         card.addView(holder[0], Ui.top(this, Ui.wrap(), 8));
+        if (footer != null) card.addView(footer, Ui.top(this, Ui.wrap(), 12));
 
         page.addView(card, Ui.wrap());
+        setContentView(page);
+    }
+
+    // --- the recovery code and the setup ---
+
+    /** Makes a new recovery code and shows it once, big, with a button to go on. */
+    void showRecoveryCode(Runnable then) {
+        String code = Prefs.newRecoveryCode(this);
+        String spaced = code.substring(0, 4) + " " + code.substring(4);
+        LinearLayout card = stepCard(R.drawable.ic_lock, getString(R.string.recovery_show_title),
+                getString(R.string.recovery_show_detail));
+        TextView big = Ui.bold(this, spaced, 44, Ui.TEXT);
+        big.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
+        big.setLetterSpacing(0.08f);
+        big.setGravity(Gravity.CENTER);
+        big.setBackground(Ui.round(Ui.SUNK, 14, this));
+        int p = Ui.dp(this, 14);
+        big.setPadding(Ui.dp(this, 24), p, Ui.dp(this, 24), p);
+        card.addView(big, Ui.top(this, Ui.wrap(), 18));
+        View done = stepButton(getString(R.string.recovery_done), true, then);
+        card.addView(done, Ui.top(this, Ui.fillWidth(), 18));
+        showStep(card);
+        stepBack = then;
+        done.requestFocus();
+    }
+
+    /**
+     * Nothing is enforced until the guard is switched on in Accessibility, and Android only lets a person
+     * do that: this explains the three steps and opens the page. Back from there with the guard on moves on.
+     */
+    void showSetup(int thenSection) {
+        Runnable next = () -> showShell(thenSection);
+        LinearLayout card = stepCard(R.drawable.ic_check, getString(R.string.setup_title), getString(R.string.setup_detail));
+        String[] steps = {getString(R.string.setup_step1), getString(R.string.setup_step2, getString(R.string.app_name)),
+                getString(R.string.setup_step3)};
+        for (int i = 0; i < steps.length; i++) {
+            LinearLayout line = Ui.row(this);
+            TextView n = Ui.bold(this, String.valueOf(i + 1), 13, Ui.ACCENT_SOFT);
+            n.setGravity(Gravity.CENTER);
+            n.setBackground(Ui.round(Ui.PILL, 12, this));
+            line.addView(n, new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24)));
+            line.addView(Ui.text(this, steps[i], 14, Ui.TEXT2), Ui.left(this, Ui.weight(1), 12));
+            card.addView(line, Ui.top(this, Ui.fillWidth(), i == 0 ? 18 : 10));
+        }
+        View open = stepButton(getString(R.string.setup_open), true, this::openAccessibility);
+        card.addView(open, Ui.top(this, Ui.fillWidth(), 20));
+        card.addView(stepButton(getString(R.string.setup_later), false, next), Ui.top(this, Ui.fillWidth(), 8));
+        showStep(card);
+        stepBack = next;
+        afterSetup = next;
+        open.requestFocus();
+    }
+
+    /** Opens Android's Accessibility page; settings protection lets the parent through for a while. */
+    void openAccessibility() {
+        Prefs.setSettingsOverrideUntil(this, System.currentTimeMillis() + 10 * 60_000L);
+        try {
+            startActivity(new android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        } catch (android.content.ActivityNotFoundException e) {
+            startActivity(new android.content.Intent(android.provider.Settings.ACTION_SETTINGS));
+        }
+    }
+
+    private void showMessage(int titleRes, String detail, int buttonRes, Runnable then) {
+        LinearLayout card = stepCard(R.drawable.ic_lock, getString(titleRes), detail);
+        View b = stepButton(getString(buttonRes), true, then);
+        card.addView(b, Ui.top(this, Ui.fillWidth(), 18));
+        showStep(card);
+        stepBack = then;
+        b.requestFocus();
+    }
+
+    private LinearLayout stepCard(int iconRes, String title, String detail) {
+        LinearLayout card = Ui.column(this);
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setBackground(Ui.outlined(this, Ui.CARD, Ui.LINE, 1, 22));
+        int p = Ui.dp(this, 28);
+        card.setPadding(p, p, p, Ui.dp(this, 22));
+        card.addView(Ui.icon(this, iconRes, Ui.ACCENT_SOFT, 36));
+        TextView t = Ui.bold(this, title, 22, Ui.TEXT);
+        t.setGravity(Gravity.CENTER);
+        card.addView(t, Ui.top(this, Ui.wrap(), 10));
+        TextView d = Ui.text(this, detail, 14, Ui.TEXT3);
+        d.setGravity(Gravity.CENTER);
+        d.setLineSpacing(0, 1.15f);
+        card.addView(d, Ui.top(this, Ui.wrap(), 8));
+        return card;
+    }
+
+    private View stepButton(String label, boolean primary, Runnable onClick) {
+        TextView b = Ui.medium(this, label, 15, Ui.TEXT);
+        b.setGravity(Gravity.CENTER);
+        int v = Ui.dp(this, 12);
+        b.setPadding(v, v, v, v);
+        b.setBackground(primary ? Ui.focusSolid(this, Ui.ACCENT, 12) : Ui.focusCard(this, Ui.CARD, 12));
+        Ui.focusable(b, onClick);
+        return b;
+    }
+
+    private void showStep(LinearLayout card) {
+        pane = null;
+        currentPad = null;
+        stepBack = null;
+        afterSetup = null;
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setGravity(Gravity.CENTER);
+        page.setBackgroundColor(Ui.BG);
+        page.addView(card, new LinearLayout.LayoutParams(Ui.dp(this, 460), ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(page);
     }
 
@@ -184,6 +362,8 @@ public class MainActivity extends Activity {
 
     private void showShell(int start) {
         currentPad = null;
+        stepBack = null;
+        afterSetup = null;
         LinearLayout root = Ui.row(this);
         root.setGravity(Gravity.NO_GRAVITY);
         root.setBackgroundColor(Ui.BG);
@@ -293,6 +473,13 @@ public class MainActivity extends Activity {
             View first = pane.firstFocus();
             if (first != null) first.requestFocus();
         }
+    }
+
+    /** Back to Settings after a full-screen step, with the focus on the row that opened it. */
+    void openSettingsAgain(String tag) {
+        showShell(SETTINGS);
+        View row = content.findViewWithTag(tag);
+        if (row != null) row.requestFocus();
     }
 
     void openSection(int index) {

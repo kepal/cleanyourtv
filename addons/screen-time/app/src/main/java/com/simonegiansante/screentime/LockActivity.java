@@ -29,6 +29,7 @@ public class LockActivity extends Activity {
     static final String EXTRA_QUOTA_BLOCKED = "quota_blocked";
     static final String EXTRA_APP_LIMIT_BLOCKED = "app_limit_blocked";
     static final String EXTRA_LOCK_ALL = "lock_all";
+    static final String EXTRA_SETTINGS = "settings";
 
     /** True while this screen is actually in front (between onResume and onPause), for GuardService. */
     private static volatile boolean showing = false;
@@ -43,7 +44,7 @@ public class LockActivity extends Activity {
         super.onPause();
     }
 
-    private boolean appBlocked, scheduleBlocked, quotaBlocked, appLimitBlocked, lockAll;
+    private boolean appBlocked, scheduleBlocked, quotaBlocked, appLimitBlocked, lockAll, settings;
     private String blockedPackage;
     private TextView error;
     private PinPad pad;
@@ -80,7 +81,7 @@ public class LockActivity extends Activity {
             return;
         }
         if (d.appBlocked != appBlocked || d.scheduleBlocked != scheduleBlocked || d.quotaBlocked != quotaBlocked
-                || d.appLimitBlocked != appLimitBlocked || d.lockAllBlocked != lockAll) {
+                || d.appLimitBlocked != appLimitBlocked || d.lockAllBlocked != lockAll || d.settingsBlocked != settings) {
             take(d);
             showLock();
         }
@@ -93,6 +94,7 @@ public class LockActivity extends Activity {
         quotaBlocked = intent.getBooleanExtra(EXTRA_QUOTA_BLOCKED, false);
         appLimitBlocked = intent.getBooleanExtra(EXTRA_APP_LIMIT_BLOCKED, false);
         lockAll = intent.getBooleanExtra(EXTRA_LOCK_ALL, false);
+        settings = intent.getBooleanExtra(EXTRA_SETTINGS, false);
     }
 
     private void take(Rules.Decision d) {
@@ -101,6 +103,7 @@ public class LockActivity extends Activity {
         quotaBlocked = d.quotaBlocked;
         appLimitBlocked = d.appLimitBlocked;
         lockAll = d.lockAllBlocked;
+        settings = d.settingsBlocked;
     }
 
     @Override
@@ -110,10 +113,11 @@ public class LockActivity extends Activity {
     }
 
     // Each block has its own PIN unlock, one at a time, in this order.
-    private static final int LOCK_ALL = 0, SCHEDULE = 1, QUOTA = 2, BLACKLIST = 3, APP_LIMIT = 4, NONE = -1;
+    private static final int SETTINGS = 5, LOCK_ALL = 0, SCHEDULE = 1, QUOTA = 2, BLACKLIST = 3, APP_LIMIT = 4, NONE = -1;
 
     private List<Integer> blocks() {
         List<Integer> out = new ArrayList<>();
+        if (settings) out.add(SETTINGS);
         if (lockAll) out.add(LOCK_ALL);
         if (scheduleBlocked) out.add(SCHEDULE);
         if (quotaBlocked) out.add(QUOTA);
@@ -133,6 +137,7 @@ public class LockActivity extends Activity {
 
     private String blockName(int block) {
         switch (block) {
+            case SETTINGS: return getString(R.string.lock_name_settings);
             case LOCK_ALL: return getString(R.string.lock_name_lock_all);
             case SCHEDULE: return getString(R.string.lock_name_schedule);
             case QUOTA: return getString(R.string.lock_name_quota);
@@ -156,6 +161,7 @@ public class LockActivity extends Activity {
         int chipFg, chipBg;
         String chip;
         switch (block) {
+            case SETTINGS: chip = getString(R.string.lock_chip_settings); chipFg = Ui.ACCENT_SOFT; chipBg = Ui.PILL; break;
             case LOCK_ALL: chip = getString(R.string.lock_chip_lock_all); chipFg = Ui.RED; chipBg = Ui.RED_BG; break;
             case SCHEDULE: chip = getString(R.string.lock_chip_schedule); chipFg = Ui.ACCENT_SOFT; chipBg = Ui.PILL; break;
             case QUOTA: chip = getString(R.string.lock_chip_quota); chipFg = Ui.YELLOW; chipBg = Ui.YELLOW_BG; break;
@@ -227,6 +233,7 @@ public class LockActivity extends Activity {
 
     private String titleFor(int block) {
         switch (block) {
+            case SETTINGS: return getString(R.string.lock_title_settings);
             case LOCK_ALL: return getString(R.string.lock_title_lock_all);
             case SCHEDULE: return getString(R.string.lock_title_schedule);
             case QUOTA: return getString(R.string.lock_title_quota);
@@ -238,6 +245,8 @@ public class LockActivity extends Activity {
     private String detailFor(int block) {
         Rules.Settings s = Prefs.loadSettings(this);
         switch (block) {
+            case SETTINGS:
+                return getString(R.string.lock_detail_settings);
             case LOCK_ALL:
                 return getString(R.string.lock_detail_lock_all);
             case SCHEDULE: {
@@ -258,8 +267,10 @@ public class LockActivity extends Activity {
     }
 
     private void onPinEntered(String pin) {
-        if (!Prefs.checkPin(this, pin)) {
-            error.setText(R.string.lock_wrong_pin);
+        Prefs.Attempt result = Prefs.tryPin(this, pin);
+        if (result != Prefs.Attempt.OK) {
+            int wait = Prefs.pinWaitSeconds(this);
+            error.setText(wait > 0 ? Ui.pinWait(this, wait) : getString(R.string.lock_wrong_pin));
             pad.reset();
             return;
         }
@@ -290,6 +301,7 @@ public class LockActivity extends Activity {
 
         String what;
         switch (block) {
+            case SETTINGS: what = getString(R.string.lock_duration_title_settings); break;
             case SCHEDULE: what = getString(R.string.lock_duration_title_schedule); break;
             case QUOTA: what = getString(R.string.lock_duration_title_quota); break;
             default: what = getString(R.string.lock_duration_title_app, appName());
@@ -357,6 +369,9 @@ public class LockActivity extends Activity {
     private void unlock(long durationMillis) {
         long until = durationMillis < 0 ? untilLongest() : System.currentTimeMillis() + durationMillis;
         switch (current()) {
+            case SETTINGS:
+                Prefs.setSettingsOverrideUntil(this, until);
+                break;
             case SCHEDULE:
                 Prefs.setScheduleOverrideUntil(this, until);
                 break;
@@ -382,7 +397,8 @@ public class LockActivity extends Activity {
             showLock();
             return;
         }
-        reopenBlockedApp();
+        // The settings page or uninstall dialog is still underneath: just step aside.
+        if (!Rules.isProtected(blockedPackage)) reopenBlockedApp();
         finish();
     }
 

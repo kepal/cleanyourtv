@@ -167,6 +167,89 @@ final class Prefs {
         return PinUtil.matches(pin, p.getString("pin_salt", null), p.getString("pin_hash", null));
     }
 
+    enum Attempt { OK, WRONG, WAIT }
+
+    /** Every PIN typed anywhere goes through here: wrong ones in a row make the next try wait. */
+    static Attempt tryPin(Context c, String pin) {
+        if (pinWaitSeconds(c) > 0) return Attempt.WAIT;
+        if (checkPin(c, pin)) {
+            pinSucceeded(c);
+            return Attempt.OK;
+        }
+        pinFailed(c);
+        return Attempt.WRONG;
+    }
+
+    /** The same for the recovery code, counted together with the PIN. */
+    static Attempt tryRecoveryCode(Context c, String code) {
+        if (pinWaitSeconds(c) > 0) return Attempt.WAIT;
+        SharedPreferences p = of(c);
+        if (PinUtil.matches(code, p.getString("recovery_salt", null), p.getString("recovery_hash", null))) {
+            pinSucceeded(c);
+            return Attempt.OK;
+        }
+        pinFailed(c);
+        return Attempt.WRONG;
+    }
+
+    /** Seconds still to wait before another try; 0 when a try is allowed. */
+    static int pinWaitSeconds(Context c) {
+        long left = of(c).getLong("pin_wait_until", 0L) - System.currentTimeMillis();
+        return left > 0 ? (int) ((left + 999) / 1000) : 0;
+    }
+
+    /** Every 5th wrong try in a row makes the next one wait: 1 minute, then 2, up to 15. Stored, so
+        closing and reopening the screen does not start the count over. */
+    private static void pinFailed(Context c) {
+        SharedPreferences p = of(c);
+        int n = p.getInt("pin_failures", 0) + 1;
+        SharedPreferences.Editor e = p.edit().putInt("pin_failures", n);
+        if (n % 5 == 0) e.putLong("pin_wait_until", System.currentTimeMillis() + Math.min(15, n / 5) * 60_000L);
+        e.apply();
+    }
+
+    private static void pinSucceeded(Context c) {
+        of(c).edit().remove("pin_failures").remove("pin_wait_until").apply();
+    }
+
+    // --- recovery code ---
+
+    static final int RECOVERY_LENGTH = 8;
+
+    static boolean hasRecoveryCode(Context c) {
+        return of(c).contains("recovery_hash");
+    }
+
+    /** Makes a new 8-digit recovery code, stores only its hash, and returns it to be shown once. */
+    static String newRecoveryCode(Context c) {
+        java.security.SecureRandom r = new java.security.SecureRandom();
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < RECOVERY_LENGTH; i++) sb.append(r.nextInt(10));
+        String code = sb.toString();
+        String salt = PinUtil.randomSaltBase64();
+        of(c).edit().putString("recovery_salt", salt).putString("recovery_hash", PinUtil.hash(code, salt)).apply();
+        return code;
+    }
+
+    // --- settings protection ---
+
+    /** On unless turned off: the TV's settings and the uninstall dialog ask for the PIN. */
+    static boolean isProtectSettings(Context c) {
+        return of(c).getBoolean("protect_settings", true);
+    }
+
+    static void setProtectSettings(Context c, boolean on) {
+        of(c).edit().putBoolean("protect_settings", on).apply();
+    }
+
+    static long settingsOverrideUntil(Context c) {
+        return of(c).getLong("settings_override_until", 0L);
+    }
+
+    static void setSettingsOverrideUntil(Context c, long untilMillis) {
+        of(c).edit().putLong("settings_override_until", untilMillis).apply();
+    }
+
     // --- today's usage and the day's override ---
 
     private static String today() {
@@ -258,6 +341,7 @@ final class Prefs {
     /** What blocks this package right now, with every stored setting, usage count and unlock applied. */
     static Rules.Decision evaluateNow(Context c, String pkg) {
         long now = System.currentTimeMillis();
+        if (Rules.isProtected(pkg)) return Rules.evaluateProtected(isProtectSettings(c), settingsOverrideUntil(c) > now);
         return Rules.evaluate(
                 pkg,
                 loadBlacklist(c),
