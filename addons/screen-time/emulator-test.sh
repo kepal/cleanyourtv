@@ -51,12 +51,17 @@ for m in re.finditer(r"<node [^>]*>", x):
 }
 open_app() { sh am start -n "$PKG/.MainActivity" > /dev/null; sleep 3; }
 # Leaves the app for longer than the PIN session's grace, so the next opening asks for the PIN again.
-leave() { key HOME; sleep 4; }
+# The Home key, and the Home intent as well in case the image still ignores the key.
+leave() { key HOME; sh am start -a android.intent.action.MAIN -c android.intent.category.HOME > /dev/null; sleep 4; }
 
 echo "| | Check | Detail |" > "$REPORT"
 echo "|---|---|---|" >> "$REPORT"
 INFO="Android $(sh getprop ro.build.version.release) (API $(sh getprop ro.build.version.sdk)), $(sh wm size | tail -1 | sed 's/.*: //'), density $(sh wm density | tail -1 | sed 's/.*: //')"
 echo "$INFO"
+
+# Some images (Android TV 8) boot with setup not marked done, and then ignore the Home key.
+sh settings put secure user_setup_complete 1
+sh settings put global device_provisioned 1
 
 # --- install and switch the guard on, as the setup step tells a parent to ---
 adb install -r "$APK" > "$OUT/install.txt" 2>&1
