@@ -4,54 +4,184 @@
     <string name="service_label">Guardia Tempo Schermo</string>
     <string name="service_description">Rimanda alla Home un\'app bloccata e mostra la schermata di blocco, per orario, quota giornaliera o lista nera. Legge solo quale app è in primo piano; nessun contenuto della finestra, nessuna rete.</string>
 
+    <!-- PIN -->
     <string name="gate_enter_pin">Inserisci il PIN</string>
     <string name="gate_create_pin">Scegli un PIN a 4 cifre</string>
     <string name="gate_confirm_pin">Inseriscilo di nuovo</string>
     <string name="gate_pins_differ">I due PIN non combaciano. Riprova.</string>
+    <string name="pin_backspace">Cancella</string>
 
+    <!-- Rail -->
+    <string name="nav_today">Oggi</string>
+    <string name="nav_schedule">Orari</string>
+    <string name="nav_apps">App e ingressi</string>
+    <string name="nav_report">Report</string>
+    <string name="nav_settings">Impostazioni</string>
+    <string name="status_on">Protezione attiva</string>
+    <string name="status_on_detail">PIN chiesto a ogni apertura</string>
+    <string name="status_off">Protezione spenta</string>
+    <string name="status_off_detail">Attiva la guardia in Accessibilità</string>
+
+    <!-- Durations -->
+    <string name="fmt_hours_minutes">%1$d h %2$02d min</string>
+    <string name="fmt_hours">%1$d h</string>
+    <string name="fmt_minutes">%1$d min</string>
+    <string name="fmt_under_minute">&lt; 1 min</string>
+
+    <!-- Today -->
+    <string name="today_status_locked">Tutto in pausa</string>
+    <string name="today_status_granted">Tutto sbloccato fino alle %1$s</string>
+    <string name="today_status_schedule_unlocked">Orari sbloccati fino alle %1$s</string>
+    <string name="today_status_no_windows">Nessuna fascia oggi</string>
+    <string name="today_status_closed">Fuori orario</string>
+    <string name="today_status_open">TV consentita senza orari</string>
+    <string name="today_status_until">TV consentita fino alle %1$s</string>
+    <string name="today_ring_of">su %1$s</string>
+    <string name="today_ring_today">oggi</string>
+    <string name="today_left">Restano %1$s</string>
+    <string name="today_quota_done">Tempo di oggi finito</string>
+    <string name="today_quota_detail">Del limite giornaliero di %1$s. Avviso sullo schermo 5 minuti prima.</string>
+    <string name="today_quota_lifted">Limite giornaliero sbloccato fino alle %1$s.</string>
+    <string name="today_no_quota">Nessun limite giornaliero</string>
+    <string name="today_no_quota_detail">Il tempo usato oggi in tutto. Il limite si imposta in Impostazioni.</string>
+    <string name="today_top_apps">Più usate oggi</string>
+    <string name="today_app_with_limit">%1$s · limite %2$s</string>
+    <string name="today_grant_label">Concedi tempo extra su tutto, solo per oggi</string>
+    <string name="today_grant_active">Tutto sbloccato fino alle %1$s: puoi aggiungere altro tempo</string>
+    <string name="today_grant_15">+ 15 minuti</string>
+    <string name="today_grant_60">+ 1 ora</string>
+    <string name="today_grant_midnight">Fino a mezzanotte</string>
+    <string name="today_grant_end">Termina ora</string>
+    <string name="today_lock_all">Blocca tutto ora</string>
+    <string name="today_lock_all_detail">Fino allo sblocco con il PIN</string>
+    <string name="today_unlock_all">Togli la pausa</string>
+    <string name="today_unlock_all_detail">Ora tutto è bloccato</string>
+    <string name="today_holiday">Modalità vacanza</string>
+    <string name="today_holiday_detail">Oggi valgono gli orari del sabato</string>
+    <string name="today_holiday_on">Vacanza attiva oggi</string>
+    <string name="today_holiday_on_detail">OK per tornare agli orari normali</string>
+    <string name="hint_today">▲ ▼ sezioni    ▶ contenuto    OK sceglie    Indietro esce</string>
+
+    <!-- Schedule -->
+    <string name="schedule_subtitle">Quando la TV si può usare. Fuori dalle fasce compare il blocco.</string>
+    <string name="schedule_holiday_pill">Vacanza: oggi orari del sabato</string>
+    <string name="schedule_legend_allowed">Consentito</string>
+    <string name="schedule_legend_blocked">Bloccato</string>
+    <string name="schedule_legend_now">Adesso</string>
+    <string name="schedule_windows">Fasce consentite</string>
+    <string name="schedule_none">Nessuna fascia: la TV si può usare a qualsiasi ora.</string>
+    <string name="schedule_add">Aggiungi fascia</string>
+    <string name="schedule_window_n">FASCIA %1$d</string>
+    <string name="schedule_from">Dalle</string>
+    <string name="schedule_to">Alle</string>
+    <string name="schedule_days">Giorni</string>
+    <string name="schedule_done">Fatto</string>
+    <string name="schedule_remove">Elimina</string>
+    <string name="schedule_all_day">Tutto il giorno</string>
+    <string name="schedule_every_day">Ogni giorno</string>
+    <string name="hint_schedule">▲ ▼ fascia    OK modifica    ◀ ▶ cambia l\'ora    Indietro chiude</string>
+    <string-array name="days_short">
+        <item>Lun</item>
+        <item>Mar</item>
+        <item>Mer</item>
+        <item>Gio</item>
+        <item>Ven</item>
+        <item>Sab</item>
+        <item>Dom</item>
+    </string-array>
+
+    <!-- Apps and inputs -->
+    <string name="apps_filter_all">Tutte</string>
+    <string name="apps_filter_limited">Con limite</string>
+    <string name="apps_filter_blocked">Bloccate</string>
+    <string name="apps_filter_inputs">Ingressi</string>
+    <string name="apps_none">Niente da mostrare con questo filtro.</string>
+    <string name="apps_kind_app">App</string>
+    <string name="apps_kind_input">Ingresso</string>
+    <string name="apps_chip_blocked">Bloccata</string>
+    <string name="apps_chip_done">Finito</string>
+    <string name="apps_chip_left">%1$d min rimasti</string>
+    <string name="apps_chip_limit">max %1$s</string>
+    <string name="apps_chip_free">Libera</string>
+    <string name="apps_today">Oggi</string>
+    <string name="apps_used_of">%1$s di %2$s</string>
+    <string name="apps_limit">Limite al giorno</string>
+    <string name="apps_limit_off">Nessuno</string>
+    <string name="apps_always_block">Blocca sempre</string>
+    <string name="apps_toggle_on">Sì</string>
+    <string name="apps_toggle_off">No</string>
+    <string name="apps_note">Segue anche gli orari e il limite giornaliero generale. Ogni blocco chiede il suo PIN.</string>
+    <string name="apps_grant_15">Concedi 15 minuti oggi</string>
+    <string name="apps_unlocked_until">Sbloccata fino alle %1$s · +15</string>
+    <string name="hint_apps">◀ ▲ ▼ ▶ scegli    OK dettaglio    Indietro torna alla griglia</string>
+    <string name="inputs_need_grant">Per contare e limitare gli ingressi HDMI, una volta via ADB: adb shell pm grant com.simonegiansante.screentime android.permission.READ_LOGS, poi riavvia la TV.</string>
+
+    <!-- Report -->
+    <string name="report_title">Uso di oggi</string>
+    <string name="report_total">In tutto: %1$s</string>
+    <string name="report_limit">limite %1$s</string>
+    <string name="usage_none">Ancora nulla di conteggiato oggi.</string>
+    <string name="usage_seen">Ultima finestra vista: %1$s alle %2$s    Ultimo conteggio: %3$s alle %4$s</string>
+    <string name="app_limit_none">Nessun limite</string>
+
+    <!-- Settings -->
+    <string name="row_quota">Limite giornaliero totale</string>
+    <string name="row_quota_detail">Tempo consentito al giorno su tutte le app e gli ingressi insieme, fuori dalla Home. ◀ ▶ a passi di 5 minuti.</string>
+    <string name="quota_unlimited">Nessun limite</string>
+    <string name="row_change_pin">Cambia PIN</string>
+    <string name="row_change_pin_detail">Lo stesso PIN apre questa app e sblocca la schermata di blocco.</string>
+    <string name="row_guard">Guardia (Accessibilità)</string>
+    <string name="row_guard_on_detail">Attiva: controlla quale app è in primo piano e applica le regole.</string>
+    <string name="guard_disabled_warning">La guardia non è attiva in Accessibilità: nessuna regola è applicata.</string>
+    <string name="row_inputs">Ingressi HDMI e AV</string>
+    <string name="row_inputs_on_detail">Il tempo sugli ingressi (es. PlayStation) è contato e limitato come un\'app.</string>
+    <string name="state_on">Attiva</string>
+    <string name="state_off">Spenta</string>
+    <string name="settings_version">Tempo Schermo %1$s</string>
+    <string name="hint_settings">▲ ▼ scegli    ◀ ▶ cambia    OK apre    Indietro torna al menu</string>
+
+    <!-- Lock screen -->
     <string name="lock_wrong_pin">PIN errato.</string>
-    <string name="lock_title_app_blocked">App non consentita</string>
-    <string name="lock_title_quota">Tempo schermo di oggi esaurito</string>
-    <string name="lock_title_schedule">Non disponibile ora</string>
-    <string name="lock_title_multiple">Non disponibile ora</string>
-    <string name="lock_detail_app_blocked">Questa app è nella lista bloccate.</string>
-    <string name="lock_detail_quota">Il limite di oggi (%1$d minuti) è raggiunto.</string>
-    <string name="lock_detail_schedule">Consentito: %1$s.</string>
-    <string name="lock_enter_pin_hint">Inserisci il PIN per sbloccarla.</string>
-    <string name="lock_duration_title">Sblocca per quanto tempo?</string>
-    <string name="lock_duration_15min">15 minuti</string>
-    <string name="lock_duration_1hour">1 ora</string>
-    <string name="lock_duration_until_next_window">Fino alla fine della prossima fascia</string>
-    <string name="lock_duration_until_midnight">Fino a mezzanotte</string>
+    <string name="lock_chip_lock_all">Tutto in pausa</string>
+    <string name="lock_chip_schedule">Fuori orario</string>
+    <string name="lock_chip_quota">Tempo di oggi finito</string>
+    <string name="lock_chip_blacklist">App bloccata</string>
+    <string name="lock_chip_app_limit">Tempo per oggi finito</string>
+    <string name="lock_title_lock_all">TV in pausa</string>
+    <string name="lock_title_schedule">Non è l\'orario della TV</string>
+    <string name="lock_title_quota">Basta TV per oggi</string>
+    <string name="lock_title_app_blocked">%1$s non è consentita</string>
+    <string name="lock_title_app_limit">%1$s si ferma qui</string>
+    <string name="lock_detail_lock_all">Un genitore ha messo in pausa tutte le app e gli ingressi.</string>
+    <string name="lock_detail_schedule">Oggi si può usare: %1$s.</string>
+    <string name="lock_detail_quota">Il limite giornaliero di %1$s è raggiunto. Domani si riparte da zero.</string>
+    <string name="lock_detail_app_blocked">Questa app è sempre bloccata.</string>
+    <string name="lock_detail_app_limit">Usata %1$s su %2$s oggi. Domani si riparte da zero.</string>
+    <string name="lock_name_lock_all">la pausa</string>
+    <string name="lock_name_schedule">l\'orario</string>
+    <string name="lock_name_quota">il limite giornaliero</string>
+    <string name="lock_name_blacklist">il blocco dell\'app</string>
+    <string name="lock_name_app_limit">il limite dell\'app</string>
+    <string name="lock_step">1 blocco su %1$d</string>
+    <string name="lock_next">Poi: %1$s</string>
+    <string name="lock_go_home">Torna alla Home</string>
+    <string name="lock_pin_title">PIN genitore</string>
+    <string name="lock_pin_hint">Dopo il PIN scegli per quanto sbloccare.</string>
+    <string name="lock_pin_hint_resume">Il PIN toglie la pausa.</string>
+    <string name="lock_pin_ok">PIN corretto</string>
+    <string name="lock_duration_title_app">Per quanto sblocchi %1$s?</string>
+    <string name="lock_duration_title_schedule">Per quanto sblocchi gli orari?</string>
+    <string name="lock_duration_title_quota">Per quanto sblocchi il limite giornaliero?</string>
+    <string name="lock_duration_only">Sblocca solo %1$s.</string>
+    <string name="lock_duration_next">Dopo, %1$s chiederà di nuovo il PIN.</string>
+    <string name="lock_unit_minutes">minuti</string>
+    <string name="lock_unit_hour">ora</string>
+    <string name="lock_duration_until_next_window">fino a fine fascia</string>
+    <string name="lock_duration_until_midnight">fino a mezzanotte</string>
+    <string name="lock_duration_cancel">Annulla, resta bloccato</string>
 
+    <!-- Banner -->
     <string name="banner_schedule">Attenzione: il tempo consentito finisce tra %1$d min.</string>
     <string name="banner_quota">Attenzione: il tempo schermo di oggi finisce tra %1$d min.</string>
     <string name="banner_app_limit">Attenzione: il tempo di questa app per oggi finisce tra %1$d min.</string>
-
-    <string name="settings_hint">◀ ▶ cambia    OK apre    Indietro chiude</string>
-    <string name="section_weekday">Feriali</string>
-    <string name="section_weekend">Weekend</string>
-    <string name="row_window_start">Fascia %1$d: inizio</string>
-    <string name="row_window_end">Fascia %1$d: fine</string>
-    <string name="row_window_remove">Rimuovi fascia %1$d</string>
-    <string name="row_window_add">+ Aggiungi fascia</string>
-    <string name="row_quota">Limite giornaliero</string>
-    <string name="row_quota_detail">Tempo totale consentito al giorno, fuori dalla Home. 0 = nessun limite.</string>
-    <string name="lock_blocks_left">Ci sono %1$d blocchi attivi: il PIN sblocca solo questo, poi chiede di nuovo per il successivo.</string>
-    <string name="inputs_need_grant">Per contare e limitare gli ingressi HDMI, una volta via ADB: adb shell pm grant com.simonegiansante.screentime android.permission.READ_LOGS, poi riavvia la TV.</string>
-    <string name="row_usage">Uso di oggi</string>
-    <string name="row_usage_detail">Il tempo contato oggi per ogni app e l\'ultima cosa vista dal controllo.</string>
-    <string name="usage_total">Tutte le app oggi: %1$s</string>
-    <string name="usage_none">Ancora nulla di conteggiato oggi.</string>
-    <string name="usage_seen">Ultima finestra vista: %1$s alle %2$s    Ultimo conteggio: %3$s alle %4$s</string>
-    <string name="row_blacklist">App e ingressi: blocchi e limiti</string>
-    <string name="row_blacklist_detail">Il PIN può comunque sbloccarne una, per un tempo scelto, dalla schermata di blocco.</string>
-    <string name="row_change_pin">Cambia PIN</string>
-    <string name="quota_unlimited">Nessun limite</string>
-    <string name="guard_disabled_warning">La guardia non è attiva in Accessibilità: nessuna regola è applicata.</string>
-    <string name="blacklist_hint">OK spunta un\'app per bloccarla sempre    ◀ ▶ imposta il suo limite giornaliero</string>
-    <string name="app_limit_none">Nessun limite</string>
-    <string name="app_limit_minutes">%1$d min/giorno</string>
-    <string name="lock_title_app_limit">Tempo di questa app esaurito per oggi</string>
-    <string name="lock_detail_app_limit">Il limite di oggi di questa app (%1$d minuti) è raggiunto.</string>
 </resources>

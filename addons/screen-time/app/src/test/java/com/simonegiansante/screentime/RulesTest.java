@@ -34,19 +34,19 @@ public class RulesTest {
 
     @Test
     public void noWindows_meansNoScheduleRestriction() {
-        Rules.Settings s = new Rules.Settings(); // both window lists start empty
-        Rules.Decision d = Rules.evaluate("com.example.app", NO_BLACKLIST, false, 0, s, 0, false, false);
+        Rules.Settings s = new Rules.Settings(); // no windows at all
+        Rules.Decision d = Rules.evaluate("com.example.app", NO_BLACKLIST, Rules.MON, 0, s, 0, false, false);
         assertFalse(d.blocked());
     }
 
     @Test
     public void twoWindows_allowedInEither_blockedBetween() {
         Rules.Settings s = new Rules.Settings();
-        s.weekdayWindows.add(new Rules.Window(8 * 60, 9 * 60));
-        s.weekdayWindows.add(new Rules.Window(16 * 60, 20 * 60));
-        assertFalse(Rules.evaluate("com.example.app", NO_BLACKLIST, false, 8 * 60 + 30, s, 0, false, false).scheduleBlocked);
-        assertFalse(Rules.evaluate("com.example.app", NO_BLACKLIST, false, 18 * 60, s, 0, false, false).scheduleBlocked);
-        assertTrue(Rules.evaluate("com.example.app", NO_BLACKLIST, false, 12 * 60, s, 0, false, false).scheduleBlocked);
+        s.windows.add(new Rules.Window(8 * 60, 9 * 60, Rules.WEEKDAYS));
+        s.windows.add(new Rules.Window(16 * 60, 20 * 60, Rules.WEEKDAYS));
+        assertFalse(Rules.evaluate("com.example.app", NO_BLACKLIST, Rules.MON, 8 * 60 + 30, s, 0, false, false).scheduleBlocked);
+        assertFalse(Rules.evaluate("com.example.app", NO_BLACKLIST, Rules.MON, 18 * 60, s, 0, false, false).scheduleBlocked);
+        assertTrue(Rules.evaluate("com.example.app", NO_BLACKLIST, Rules.MON, 12 * 60, s, 0, false, false).scheduleBlocked);
     }
 
     @Test
@@ -54,7 +54,7 @@ public class RulesTest {
         Set<String> blacklist = new HashSet<>();
         blacklist.add("com.example.bad");
         Rules.Settings s = new Rules.Settings();
-        Rules.Decision d = Rules.evaluate("com.example.bad", blacklist, false, 600, s, 0, false, false);
+        Rules.Decision d = Rules.evaluate("com.example.bad", blacklist, Rules.MON, 600, s, 0, false, false);
         assertTrue(d.appBlocked);
         assertFalse(d.scheduleBlocked);
         assertFalse(d.quotaBlocked);
@@ -66,8 +66,8 @@ public class RulesTest {
         Set<String> blacklist = new HashSet<>();
         blacklist.add("com.example.bad");
         Rules.Settings s = new Rules.Settings();
-        s.weekdayWindows.add(new Rules.Window(480, 600)); // closed by 10:00
-        Rules.Decision d = Rules.evaluate("com.example.bad", blacklist, false, 900, s, 0, true, false);
+        s.windows.add(new Rules.Window(480, 600, Rules.WEEKDAYS)); // closed by 10:00
+        Rules.Decision d = Rules.evaluate("com.example.bad", blacklist, Rules.MON, 900, s, 0, true, false);
         assertFalse(d.appBlocked);
         assertTrue(d.scheduleBlocked);
     }
@@ -77,9 +77,9 @@ public class RulesTest {
         Set<String> blacklist = new HashSet<>();
         blacklist.add("com.example.bad");
         Rules.Settings s = new Rules.Settings();
-        s.weekdayWindows.add(new Rules.Window(480, 600));
+        s.windows.add(new Rules.Window(480, 600, Rules.WEEKDAYS));
         s.quotaMinutes = 30;
-        Rules.Decision d = Rules.evaluate("com.example.bad", blacklist, false, 900, s, 999_999, 30, 999_999,
+        Rules.Decision d = Rules.evaluate("com.example.bad", blacklist, Rules.MON, 900, s, 999_999, 30, 999_999,
                 false, false, true, false);
         assertTrue(d.appBlocked);
         assertFalse(d.scheduleBlocked);
@@ -92,17 +92,17 @@ public class RulesTest {
         Set<String> blacklist = new HashSet<>();
         blacklist.add("com.example.bad");
         Rules.Settings s = new Rules.Settings();
-        s.weekdayWindows.add(new Rules.Window(480, 600));
+        s.windows.add(new Rules.Window(480, 600, Rules.WEEKDAYS));
         s.quotaMinutes = 30;
-        Rules.Decision quota = Rules.evaluate("com.example.bad", blacklist, false, 900, s, 999_999, 30, 999_999,
+        Rules.Decision quota = Rules.evaluate("com.example.bad", blacklist, Rules.MON, 900, s, 999_999, 30, 999_999,
                 false, false, false, true);
         assertFalse(quota.quotaBlocked);
         assertTrue(quota.scheduleBlocked && quota.appBlocked && quota.appLimitBlocked);
-        Rules.Decision list = Rules.evaluate("com.example.bad", blacklist, false, 900, s, 999_999, 30, 999_999,
+        Rules.Decision list = Rules.evaluate("com.example.bad", blacklist, Rules.MON, 900, s, 999_999, 30, 999_999,
                 true, false, false, false);
         assertFalse(list.appBlocked);
         assertTrue(list.scheduleBlocked && list.quotaBlocked && list.appLimitBlocked);
-        Rules.Decision limit = Rules.evaluate("com.example.bad", blacklist, false, 900, s, 999_999, 30, 999_999,
+        Rules.Decision limit = Rules.evaluate("com.example.bad", blacklist, Rules.MON, 900, s, 999_999, 30, 999_999,
                 false, true, false, false);
         assertFalse(limit.appLimitBlocked);
         assertTrue(limit.scheduleBlocked && limit.quotaBlocked && limit.appBlocked);
@@ -111,9 +111,9 @@ public class RulesTest {
     @Test
     public void quota_blocksOutsideTheWindowsToo_soEachNeedsItsOwnUnlock() {
         Rules.Settings s = new Rules.Settings();
-        s.weekdayWindows.add(new Rules.Window(480, 600));
+        s.windows.add(new Rules.Window(480, 600, Rules.WEEKDAYS));
         s.quotaMinutes = 30;
-        Rules.Decision d = Rules.evaluate("com.example.app", NO_BLACKLIST, false, 900, s, 30 * 60, false, false);
+        Rules.Decision d = Rules.evaluate("com.example.app", NO_BLACKLIST, Rules.MON, 900, s, 30 * 60, false, false);
         assertTrue(d.scheduleBlocked);
         assertTrue(d.quotaBlocked);
     }
@@ -122,9 +122,9 @@ public class RulesTest {
     public void quota_blocksOnceSecondsReachTheLimit() {
         Rules.Settings s = new Rules.Settings();
         s.quotaMinutes = 30;
-        Rules.Decision underQuota = Rules.evaluate("com.example.app", NO_BLACKLIST, false, 600, s, 29 * 60, false, false);
+        Rules.Decision underQuota = Rules.evaluate("com.example.app", NO_BLACKLIST, Rules.MON, 600, s, 29 * 60, false, false);
         assertFalse(underQuota.blocked());
-        Rules.Decision atQuota = Rules.evaluate("com.example.app", NO_BLACKLIST, false, 600, s, 30 * 60, false, false);
+        Rules.Decision atQuota = Rules.evaluate("com.example.app", NO_BLACKLIST, Rules.MON, 600, s, 30 * 60, false, false);
         assertTrue(atQuota.quotaBlocked);
     }
 
@@ -132,18 +132,18 @@ public class RulesTest {
     public void zeroQuota_meansNoLimit() {
         Rules.Settings s = new Rules.Settings();
         s.quotaMinutes = 0;
-        Rules.Decision d = Rules.evaluate("com.example.app", NO_BLACKLIST, false, 600, s, 999_999, false, false);
+        Rules.Decision d = Rules.evaluate("com.example.app", NO_BLACKLIST, Rules.MON, 600, s, 999_999, false, false);
         assertFalse(d.blocked());
     }
 
     @Test
     public void weekendUsesItsOwnWindows() {
         Rules.Settings s = new Rules.Settings();
-        s.weekdayWindows.add(new Rules.Window(480, 600));   // weekday window closed by 10:00
-        s.weekendWindows.add(new Rules.Window(480, 1200));  // weekend window open until 20:00
-        Rules.Decision weekday = Rules.evaluate("com.example.app", NO_BLACKLIST, false, 900, s, 0, false, false);
+        s.windows.add(new Rules.Window(480, 600, Rules.WEEKDAYS));   // weekday window closed by 10:00
+        s.windows.add(new Rules.Window(480, 1200, Rules.WEEKEND));  // weekend window open until 20:00
+        Rules.Decision weekday = Rules.evaluate("com.example.app", NO_BLACKLIST, Rules.MON, 900, s, 0, false, false);
         assertTrue(weekday.scheduleBlocked);
-        Rules.Decision weekend = Rules.evaluate("com.example.app", NO_BLACKLIST, true, 900, s, 0, false, false);
+        Rules.Decision weekend = Rules.evaluate("com.example.app", NO_BLACKLIST, Rules.SAT, 900, s, 0, false, false);
         assertFalse(weekend.blocked());
     }
 
@@ -152,8 +152,8 @@ public class RulesTest {
         Set<String> blacklist = new HashSet<>();
         blacklist.add("com.example.bad");
         Rules.Settings s = new Rules.Settings();
-        s.weekdayWindows.add(new Rules.Window(480, 600));
-        Rules.Decision d = Rules.evaluate("com.example.bad", blacklist, false, 900, s, 0, false, false);
+        s.windows.add(new Rules.Window(480, 600, Rules.WEEKDAYS));
+        Rules.Decision d = Rules.evaluate("com.example.bad", blacklist, Rules.MON, 900, s, 0, false, false);
         assertEquals(true, d.appBlocked);
         assertEquals(true, d.scheduleBlocked);
     }
@@ -169,8 +169,8 @@ public class RulesTest {
     @Test
     public void appLimit_blocksOnlyThatAppOnceItsOwnTimeIsUsed() {
         Rules.Settings s = new Rules.Settings();
-        assertFalse(Rules.evaluate("com.example.app", NO_BLACKLIST, false, 600, s, 0, 30, 29 * 60, false, false, false, false).blocked());
-        Rules.Decision d = Rules.evaluate("com.example.app", NO_BLACKLIST, false, 600, s, 0, 30, 30 * 60, false, false, false, false);
+        assertFalse(Rules.evaluate("com.example.app", NO_BLACKLIST, Rules.MON, 600, s, 0, 30, 29 * 60, false, false, false, false).blocked());
+        Rules.Decision d = Rules.evaluate("com.example.app", NO_BLACKLIST, Rules.MON, 600, s, 0, 30, 30 * 60, false, false, false, false);
         assertTrue(d.appLimitBlocked);
         assertFalse(d.appBlocked);
         assertFalse(d.scheduleBlocked);
@@ -179,14 +179,14 @@ public class RulesTest {
     @Test
     public void appLimit_zeroMeansNone_andOverrideLiftsIt() {
         Rules.Settings s = new Rules.Settings();
-        assertFalse(Rules.evaluate("com.example.app", NO_BLACKLIST, false, 600, s, 0, 0, 999_999, false, false, false, false).blocked());
-        assertFalse(Rules.evaluate("com.example.app", NO_BLACKLIST, false, 600, s, 0, 30, 999_999, false, true, false, false).blocked());
+        assertFalse(Rules.evaluate("com.example.app", NO_BLACKLIST, Rules.MON, 600, s, 0, 0, 999_999, false, false, false, false).blocked());
+        assertFalse(Rules.evaluate("com.example.app", NO_BLACKLIST, Rules.MON, 600, s, 0, 30, 999_999, false, true, false, false).blocked());
     }
 
     @Test
     public void appLimit_isIndependentOfTheScheduleAndBlacklistOverrides() {
         Rules.Settings s = new Rules.Settings();
-        Rules.Decision d = Rules.evaluate("com.example.app", NO_BLACKLIST, false, 600, s, 0, 30, 31 * 60, true, false, true, true);
+        Rules.Decision d = Rules.evaluate("com.example.app", NO_BLACKLIST, Rules.MON, 600, s, 0, 30, 31 * 60, true, false, true, true);
         assertTrue(d.appLimitBlocked);
     }
 
@@ -236,5 +236,54 @@ public class RulesTest {
         // at 22:00: 2 h to midnight, 7 h to the start, 1 h long
         assertEquals(10 * 60, Rules.minutesUntilNextWindowEnd(new java.util.ArrayList<>(), tomorrow, 22 * 60));
         assertEquals(-1, Rules.minutesUntilNextWindowEnd(new java.util.ArrayList<>(), new java.util.ArrayList<>(), 22 * 60));
+    }
+
+    @Test
+    public void eachDayUsesOnlyTheWindowsMarkedForIt() {
+        Rules.Settings s = new Rules.Settings();
+        s.windows.add(new Rules.Window(16 * 60, 18 * 60, 1 << Rules.WED));
+        s.windows.add(new Rules.Window(8 * 60, 20 * 60, Rules.WEEKEND));
+        // Wednesday: only 16-18. Monday has no window at all, so no schedule restriction that day.
+        assertTrue(Rules.evaluate("com.example.app", NO_BLACKLIST, Rules.WED, 12 * 60, s, 0, false, false).scheduleBlocked);
+        assertFalse(Rules.evaluate("com.example.app", NO_BLACKLIST, Rules.WED, 17 * 60, s, 0, false, false).scheduleBlocked);
+        assertFalse(Rules.evaluate("com.example.app", NO_BLACKLIST, Rules.MON, 12 * 60, s, 0, false, false).scheduleBlocked);
+        assertTrue(Rules.evaluate("com.example.app", NO_BLACKLIST, Rules.SUN, 21 * 60, s, 0, false, false).scheduleBlocked);
+    }
+
+    @Test
+    public void lockAll_blocksEvenAnUnrestrictedApp_andGrantAllLiftsEverything() {
+        Set<String> blacklist = new HashSet<>();
+        blacklist.add("com.example.bad");
+        Rules.Settings s = new Rules.Settings();
+        s.windows.add(new Rules.Window(480, 600, Rules.WEEKDAYS));
+        s.quotaMinutes = 30;
+        Rules.Decision locked = Rules.evaluate("com.example.app", NO_BLACKLIST, Rules.MON, 500, s, 0, 0, 0,
+                false, false, false, false, true, false);
+        assertTrue(locked.lockAllBlocked);
+        assertTrue(locked.blocked());
+        Rules.Decision granted = Rules.evaluate("com.example.bad", blacklist, Rules.MON, 900, s, 999_999, 30, 999_999,
+                false, false, false, false, true, true);
+        assertFalse(granted.blocked());
+    }
+
+    @Test
+    public void nextScheduleBlock_isTheEndOfTheCurrentWindowToday() {
+        java.util.List<Rules.Window> w = new java.util.ArrayList<>();
+        w.add(new Rules.Window(7 * 60, 8 * 60));
+        w.add(new Rules.Window(8 * 60 + 15, 3 * 60));
+        assertEquals(7 * 60 + 59 + 1, Rules.nextScheduleBlock(w, 7 * 60 + 30));
+        // 08:15-03:00 runs past midnight: nothing blocks again before the day ends.
+        assertEquals(-1, Rules.nextScheduleBlock(w, 22 * 60));
+        assertEquals(-1, Rules.nextScheduleBlock(new java.util.ArrayList<>(), 600));
+    }
+
+    @Test
+    public void describeDays_joinsRunsAndNamesEveryDay() {
+        String[] names = {"Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"};
+        assertEquals("Lun–Ven", Rules.describeDays(Rules.WEEKDAYS, names, "Ogni giorno"));
+        assertEquals("Sab, Dom", Rules.describeDays(Rules.WEEKEND, names, "Ogni giorno"));
+        assertEquals("Ogni giorno", Rules.describeDays(Rules.ALL_DAYS, names, "Ogni giorno"));
+        assertEquals("Lun, Mer, Ven", Rules.describeDays(0b0010101, names, "Ogni giorno"));
+        assertEquals("Lun–Mer, Sab", Rules.describeDays(0b0100111, names, "Ogni giorno"));
     }
 }

@@ -1,15 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A round PIN-pad key: dim until focused, then the app's own accent (#3D7EFF) as a glass highlight. -->
+<!-- A PIN-pad key: a dark rounded square, lit in the app's accent (#3D7EFF) with a white ring when focused. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
-        <shape android:shape="oval">
-            <solid android:color="#553D7EFF" />
-            <stroke android:width="2dp" android:color="#AA3D7EFF" />
+        <shape android:shape="rectangle">
+            <solid android:color="#FF3D7EFF" />
+            <stroke android:width="2dp" android:color="#FFFFFFFF" />
+            <corners android:radius="14dp" />
+        </shape>
+    </item>
+    <item android:state_pressed="true">
+        <shape android:shape="rectangle">
+            <solid android:color="#FF1A2B4F" />
+            <corners android:radius="14dp" />
         </shape>
     </item>
     <item>
-        <shape android:shape="oval">
-            <solid android:color="#1A2436" />
+        <shape android:shape="rectangle">
+            <solid android:color="#FF0D1424" />
+            <corners android:radius="14dp" />
         </shape>
     </item>
 </selector>

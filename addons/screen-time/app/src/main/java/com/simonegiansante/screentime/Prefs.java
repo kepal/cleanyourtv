@@ -28,41 +28,43 @@ final class Prefs {
     static Rules.Settings loadSettings(Context c) {
         SharedPreferences p = of(c);
         Rules.Settings s = new Rules.Settings();
-        if (p.contains("weekday_count") || p.contains("weekend_count")) {
-            loadWindows(p, "weekday", s.weekdayWindows);
-            loadWindows(p, "weekend", s.weekendWindows);
+        if (p.contains("win_count")) {
+            int count = Rules.clamp(p.getInt("win_count", 0), 0, Rules.MAX_WINDOWS);
+            for (int i = 0; i < count; i++) {
+                s.windows.add(new Rules.Window(p.getInt("win_start_" + i, 8 * 60), p.getInt("win_end_" + i, 20 * 60),
+                        p.getInt("win_days_" + i, Rules.ALL_DAYS)));
+            }
+        } else if (p.contains("weekday_count") || p.contains("weekend_count")) {
+            // Saved by 0.29 or earlier, as one list for weekdays and one for the weekend.
+            loadOldWindows(p, "weekday", Rules.WEEKDAYS, s.windows);
+            loadOldWindows(p, "weekend", Rules.WEEKEND, s.windows);
         } else {
-            // First run: one sensible default window per day type, same as before multiple windows existed.
-            s.weekdayWindows.add(new Rules.Window(8 * 60, 20 * 60));
-            s.weekendWindows.add(new Rules.Window(9 * 60, 21 * 60));
+            // First run: one sensible default window per day type.
+            s.windows.add(new Rules.Window(8 * 60, 20 * 60, Rules.WEEKDAYS));
+            s.windows.add(new Rules.Window(9 * 60, 21 * 60, Rules.WEEKEND));
         }
         s.quotaMinutes = p.getInt("quota_minutes", s.quotaMinutes);
         return s.clamped();
     }
 
-    private static void loadWindows(SharedPreferences p, String prefix, List<Rules.Window> into) {
-        int count = Rules.clamp(p.getInt(prefix + "_count", 0), 0, Rules.MAX_WINDOWS);
+    private static void loadOldWindows(SharedPreferences p, String prefix, int days, List<Rules.Window> into) {
+        int count = Rules.clamp(p.getInt(prefix + "_count", 0), 0, 3);
         for (int i = 0; i < count; i++) {
             int start = p.getInt(prefix + "_start_" + i, 8 * 60);
             int end = p.getInt(prefix + "_end_" + i, 20 * 60);
-            into.add(new Rules.Window(start, end));
+            into.add(new Rules.Window(start, end, days));
         }
     }
 
     static void saveSettings(Context c, Rules.Settings s) {
         s.clamped();
         SharedPreferences.Editor e = of(c).edit().putInt("quota_minutes", s.quotaMinutes);
-        saveWindows(e, "weekday", s.weekdayWindows);
-        saveWindows(e, "weekend", s.weekendWindows);
-        e.apply();
-    }
-
-    private static void saveWindows(SharedPreferences.Editor e, String prefix, List<Rules.Window> windows) {
-        e.putInt(prefix + "_count", windows.size());
-        for (int i = 0; i < windows.size(); i++) {
-            e.putInt(prefix + "_start_" + i, windows.get(i).start);
-            e.putInt(prefix + "_end_" + i, windows.get(i).end);
+        e.putInt("win_count", s.windows.size());
+        for (int i = 0; i < s.windows.size(); i++) {
+            Rules.Window w = s.windows.get(i);
+            e.putInt("win_start_" + i, w.start).putInt("win_end_" + i, w.end).putInt("win_days_" + i, w.days);
         }
+        e.apply();
     }
 
     // --- blacklist ---
@@ -172,19 +174,55 @@ final class Prefs {
         return today();
     }
 
-    static boolean isWeekendToday() {
-        return isWeekend(Calendar.getInstance());
+    /** Today as Rules.MON..SUN. */
+    static int dayToday() {
+        return dayOf(Calendar.getInstance());
     }
 
-    static boolean isWeekendTomorrow() {
+    static int dayTomorrow() {
         Calendar c = Calendar.getInstance();
         c.add(Calendar.DAY_OF_YEAR, 1);
-        return isWeekend(c);
+        return dayOf(c);
     }
 
-    private static boolean isWeekend(Calendar c) {
-        int day = c.get(Calendar.DAY_OF_WEEK);
-        return day == Calendar.SATURDAY || day == Calendar.SUNDAY;
+    private static int dayOf(Calendar c) {
+        // Calendar counts Sunday = 1 .. Saturday = 7; Rules counts Monday = 0 .. Sunday = 6.
+        return (c.get(Calendar.DAY_OF_WEEK) + 5) % 7;
+    }
+
+    /** The day whose windows apply today: Saturday's while holiday mode is on for today. */
+    static int scheduleDay(Context c) {
+        return isHolidayToday(c) ? Rules.SAT : dayToday();
+    }
+
+    /** Holiday mode: today follows Saturday's windows. Stored as the day it was turned on, so it ends by itself. */
+    static boolean isHolidayToday(Context c) {
+        return today().equals(of(c).getString("holiday_day", ""));
+    }
+
+    static void setHolidayToday(Context c, boolean on) {
+        of(c).edit().putString("holiday_day", on ? today() : "").apply();
+    }
+
+    /** "Block everything now": every app and input is blocked until a PIN lifts it. */
+    static boolean isLockAll(Context c) {
+        return of(c).getBoolean("lock_all", false);
+    }
+
+    static void setLockAll(Context c, boolean on) {
+        of(c).edit().putBoolean("lock_all", on).apply();
+    }
+
+    /** Extra time given from the home screen: every block is lifted until this moment (epoch millis). */
+    static long grantAllUntil(Context c) {
+        return of(c).getLong("grant_all_until", 0L);
+    }
+
+    static void setGrantAllUntil(Context c, long untilMillis) {
+        SharedPreferences.Editor e = of(c).edit().putLong("grant_all_until", untilMillis);
+        // Giving time ends a "block everything".
+        if (untilMillis > System.currentTimeMillis()) e.putBoolean("lock_all", false);
+        e.apply();
     }
 
     /** Epoch millis of the start of the current minute plus the given number of whole minutes from now. */
@@ -219,7 +257,7 @@ final class Prefs {
         return Rules.evaluate(
                 pkg,
                 loadBlacklist(c),
-                isWeekendToday(),
+                scheduleDay(c),
                 nowMinutes(),
                 loadSettings(c),
                 usedSecondsToday(c),
@@ -228,7 +266,9 @@ final class Prefs {
                 appOverrideUntil(c, pkg) > now,
                 appLimitOverrideUntil(c, pkg) > now,
                 scheduleOverrideUntil(c) > now,
-                quotaOverrideUntil(c) > now);
+                quotaOverrideUntil(c) > now,
+                isLockAll(c),
+                grantAllUntil(c) > now);
     }
 
     /** A correct PIN on a quota block lifts the day's overall quota only, until this moment. */

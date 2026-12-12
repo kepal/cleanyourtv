@@ -297,6 +297,7 @@ public class GuardService extends AccessibilityService {
         lock.putExtra(LockActivity.EXTRA_SCHEDULE_BLOCKED, decision.scheduleBlocked);
         lock.putExtra(LockActivity.EXTRA_QUOTA_BLOCKED, decision.quotaBlocked);
         lock.putExtra(LockActivity.EXTRA_APP_LIMIT_BLOCKED, decision.appLimitBlocked);
+        lock.putExtra(LockActivity.EXTRA_LOCK_ALL, decision.lockAllBlocked);
         lock.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         startActivity(lock);
     }
@@ -306,10 +307,12 @@ public class GuardService extends AccessibilityService {
     private void warnIfClose(String pkg) {
         if (ALWAYS_ALLOWED.contains(pkg) || banner == null) return;
         long now = System.currentTimeMillis();
+        // Extra time given from the home screen lifts everything: nothing is about to block.
+        if (Prefs.grantAllUntil(this) > now) return;
         Rules.Settings s = Prefs.loadSettings(this);
         String day = Prefs.todayKey();
         if (Prefs.scheduleOverrideUntil(this) <= now) {
-            List<Rules.Window> windows = Prefs.isWeekendToday() ? s.weekendWindows : s.weekdayWindows;
+            List<Rules.Window> windows = s.windowsOn(Prefs.scheduleDay(this));
             int minutes = Rules.minutesUntilScheduleBlock(windows, Prefs.nowMinutes(), WARN_MINUTES);
             if (minutes > 0) warnOnce("schedule:" + day + ":" + (Prefs.nowMinutes() + minutes), R.string.banner_schedule, minutes);
         }

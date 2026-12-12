@@ -6,8 +6,8 @@ import android.os.Bundle;
 import android.text.format.DateFormat;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -16,10 +16,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Full screen, shown over a blocked app. Always explains why and always offers the PIN: a short unlock
- * (15 minutes or 1 hour) or the longest one (end of the next window for the schedule, midnight for the
- * rest). Each block - schedule, overall quota, blacklist, this app's own limit - is lifted on its own:
- * when two apply at once, the screen shows the first, and after its PIN asks again for the next.
+ * Full screen, shown over a blocked app. Always explains why and always offers the PIN; only after a correct
+ * PIN does it ask for how long (15 or 30 minutes, 1 hour, or the longest: the end of the next window for
+ * the schedule, midnight for the rest). Each block - pause everything, schedule, overall quota, blacklist,
+ * this app's own limit - is lifted on its own: when two apply at once, the screen shows the first, and
+ * after its PIN asks again for the next.
  */
 public class LockActivity extends Activity {
     static final String EXTRA_PACKAGE = "package";
@@ -27,6 +28,7 @@ public class LockActivity extends Activity {
     static final String EXTRA_SCHEDULE_BLOCKED = "schedule_blocked";
     static final String EXTRA_QUOTA_BLOCKED = "quota_blocked";
     static final String EXTRA_APP_LIMIT_BLOCKED = "app_limit_blocked";
+    static final String EXTRA_LOCK_ALL = "lock_all";
 
     /** True while this screen is actually in front (between onResume and onPause), for GuardService. */
     private static volatile boolean showing = false;
@@ -41,10 +43,12 @@ public class LockActivity extends Activity {
         super.onPause();
     }
 
-    private boolean appBlocked, scheduleBlocked, quotaBlocked, appLimitBlocked;
+    private boolean appBlocked, scheduleBlocked, quotaBlocked, appLimitBlocked, lockAll;
     private String blockedPackage;
     private TextView error;
     private PinPad pad;
+    /** True while the "for how long" choice is up: Back returns to the PIN rather than leaving. */
+    private boolean choosing;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -76,11 +80,8 @@ public class LockActivity extends Activity {
             return;
         }
         if (d.appBlocked != appBlocked || d.scheduleBlocked != scheduleBlocked || d.quotaBlocked != quotaBlocked
-                || d.appLimitBlocked != appLimitBlocked) {
-            appBlocked = d.appBlocked;
-            scheduleBlocked = d.scheduleBlocked;
-            quotaBlocked = d.quotaBlocked;
-            appLimitBlocked = d.appLimitBlocked;
+                || d.appLimitBlocked != appLimitBlocked || d.lockAllBlocked != lockAll) {
+            take(d);
             showLock();
         }
     }
@@ -91,6 +92,15 @@ public class LockActivity extends Activity {
         scheduleBlocked = intent.getBooleanExtra(EXTRA_SCHEDULE_BLOCKED, false);
         quotaBlocked = intent.getBooleanExtra(EXTRA_QUOTA_BLOCKED, false);
         appLimitBlocked = intent.getBooleanExtra(EXTRA_APP_LIMIT_BLOCKED, false);
+        lockAll = intent.getBooleanExtra(EXTRA_LOCK_ALL, false);
+    }
+
+    private void take(Rules.Decision d) {
+        appBlocked = d.appBlocked;
+        scheduleBlocked = d.scheduleBlocked;
+        quotaBlocked = d.quotaBlocked;
+        appLimitBlocked = d.appLimitBlocked;
+        lockAll = d.lockAllBlocked;
     }
 
     @Override
@@ -99,177 +109,249 @@ public class LockActivity extends Activity {
         return super.dispatchKeyEvent(event);
     }
 
-    private void showLock() {
-        pad = null;
-        float dp = getResources().getDisplayMetrics().density;
-        // Two columns, the way a TV screen is shaped: the reason on the left, the PIN pad on the right.
-        // Stacked in one column they ran past the bottom of a 1080p screen.
-        LinearLayout page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.HORIZONTAL);
-        page.setGravity(Gravity.CENTER);
-        page.setBackgroundColor(0xFF0E1420);
-        int side = Math.round(48 * dp);
-        page.setPadding(side, Math.round(24 * dp), side, Math.round(24 * dp));
-
-        LinearLayout text = new LinearLayout(this);
-        text.setOrientation(LinearLayout.VERTICAL);
-        text.setGravity(Gravity.CENTER);
-        page.addView(text, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        ImageView badge = new ImageView(this);
-        badge.setImageResource(R.drawable.ic_foreground);
-        int badgeSize = Math.round(64 * dp);
-        LinearLayout.LayoutParams badgeParams = new LinearLayout.LayoutParams(badgeSize, badgeSize);
-        badgeParams.bottomMargin = Math.round(12 * dp);
-        text.addView(badge, badgeParams);
-
-        TextView title = new TextView(this);
-        title.setTextSize(26);
-        title.setTextColor(0xFFFFFFFF);
-        title.setGravity(Gravity.CENTER);
-        title.setText(titleFor());
-        text.addView(title, matchWidthWrap());
-
-        TextView detail = new TextView(this);
-        detail.setTextSize(15);
-        detail.setTextColor(0xFF8B949E);
-        detail.setGravity(Gravity.CENTER);
-        detail.setPadding(Math.round(16 * dp), Math.round(8 * dp), Math.round(16 * dp), Math.round(12 * dp));
-        detail.setText(detailFor());
-        text.addView(detail, matchWidthWrap());
-
-        error = new TextView(this);
-        error.setTextSize(14);
-        error.setTextColor(0xFFE05555);
-        error.setGravity(Gravity.CENTER);
-        error.setPadding(0, 0, 0, Math.round(8 * dp));
-        text.addView(error, matchWidthWrap());
-
-        pad = new PinPad(this, this::onPinEntered);
-        LinearLayout.LayoutParams padParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        padParams.leftMargin = Math.round(48 * dp);
-        page.addView(pad, padParams);
-        setContentView(page);
-    }
-
     // Each block has its own PIN unlock, one at a time, in this order.
-    private static final int SCHEDULE = 0, QUOTA = 1, BLACKLIST = 2, APP_LIMIT = 3, NONE = -1;
+    private static final int LOCK_ALL = 0, SCHEDULE = 1, QUOTA = 2, BLACKLIST = 3, APP_LIMIT = 4, NONE = -1;
+
+    private List<Integer> blocks() {
+        List<Integer> out = new ArrayList<>();
+        if (lockAll) out.add(LOCK_ALL);
+        if (scheduleBlocked) out.add(SCHEDULE);
+        if (quotaBlocked) out.add(QUOTA);
+        if (appBlocked) out.add(BLACKLIST);
+        if (appLimitBlocked) out.add(APP_LIMIT);
+        return out;
+    }
 
     private int current() {
-        if (scheduleBlocked) return SCHEDULE;
-        if (quotaBlocked) return QUOTA;
-        if (appBlocked) return BLACKLIST;
-        if (appLimitBlocked) return APP_LIMIT;
-        return NONE;
+        List<Integer> b = blocks();
+        return b.isEmpty() ? NONE : b.get(0);
     }
 
-    private int count() {
-        return (scheduleBlocked ? 1 : 0) + (quotaBlocked ? 1 : 0) + (appBlocked ? 1 : 0) + (appLimitBlocked ? 1 : 0);
+    private String appName() {
+        return Apps.label(this, blockedPackage);
     }
 
-    private String titleFor() {
-        switch (current()) {
+    private String blockName(int block) {
+        switch (block) {
+            case LOCK_ALL: return getString(R.string.lock_name_lock_all);
+            case SCHEDULE: return getString(R.string.lock_name_schedule);
+            case QUOTA: return getString(R.string.lock_name_quota);
+            case BLACKLIST: return getString(R.string.lock_name_blacklist);
+            default: return getString(R.string.lock_name_app_limit);
+        }
+    }
+
+    private void showLock() {
+        pad = null;
+        choosing = false;
+        int block = current();
+        LinearLayout page = Ui.row(this);
+        page.setBackgroundColor(Ui.BG);
+        page.setBaselineAligned(false);
+        int side = Ui.dp(this, 56);
+        page.setPadding(side, Ui.dp(this, 32), side, Ui.dp(this, 32));
+
+        // Left: why.
+        LinearLayout text = Ui.column(this);
+        int chipFg, chipBg;
+        String chip;
+        switch (block) {
+            case LOCK_ALL: chip = getString(R.string.lock_chip_lock_all); chipFg = Ui.RED; chipBg = Ui.RED_BG; break;
+            case SCHEDULE: chip = getString(R.string.lock_chip_schedule); chipFg = Ui.ACCENT_SOFT; chipBg = Ui.PILL; break;
+            case QUOTA: chip = getString(R.string.lock_chip_quota); chipFg = Ui.YELLOW; chipBg = Ui.YELLOW_BG; break;
+            case BLACKLIST: chip = getString(R.string.lock_chip_blacklist); chipFg = Ui.RED; chipBg = Ui.RED_BG; break;
+            default: chip = getString(R.string.lock_chip_app_limit); chipFg = Ui.YELLOW; chipBg = Ui.YELLOW_BG;
+        }
+        text.addView(Ui.pill(this, chip, chipFg, chipBg), Ui.wrap());
+
+        LinearLayout titleRow = Ui.row(this);
+        ImageView icon = new ImageView(this);
+        icon.setImageDrawable(Apps.icon(this, blockedPackage));
+        titleRow.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 56)));
+        TextView title = Ui.bold(this, titleFor(block), 30, Ui.TEXT);
+        title.setMaxLines(2);
+        title.setLineSpacing(0, 1.05f);
+        titleRow.addView(title, Ui.left(this, Ui.weight(1), 16));
+        text.addView(titleRow, Ui.top(this, Ui.fillWidth(), 16));
+
+        TextView detail = Ui.text(this, detailFor(block), 15, Ui.TEXT2);
+        detail.setLineSpacing(0, 1.2f);
+        text.addView(detail, Ui.top(this, Ui.fillWidth(), 14));
+
+        List<Integer> all = blocks();
+        if (all.size() > 1) {
+            LinearLayout steps = Ui.row(this);
+            steps.addView(Ui.pill(this, getString(R.string.lock_step, all.size()), Ui.TEXT, Ui.CARD));
+            List<String> next = new ArrayList<>();
+            for (int i = 1; i < all.size(); i++) next.add(blockName(all.get(i)));
+            steps.addView(Ui.pill(this, getString(R.string.lock_next, String.join(", ", next)), Ui.TEXT3, Ui.CARD), Ui.left(this, Ui.wrap(), 8));
+            text.addView(steps, Ui.top(this, Ui.wrap(), 14));
+        }
+
+        TextView home = Ui.medium(this, getString(R.string.lock_go_home), 14, Ui.TEXT);
+        home.setBackground(Ui.focusCard(this, Ui.PILL, 12));
+        home.setPadding(Ui.dp(this, 18), Ui.dp(this, 11), Ui.dp(this, 18), Ui.dp(this, 11));
+        Ui.focusable(home, () -> {
+            goHome();
+            finish();
+        });
+        text.addView(home, Ui.top(this, Ui.wrap(), 20));
+
+        LinearLayout.LayoutParams textLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        textLp.gravity = Gravity.CENTER_VERTICAL;
+        page.addView(text, textLp);
+
+        // Right: the PIN.
+        LinearLayout card = Ui.column(this);
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setBackground(Ui.outlined(this, Ui.CARD, Ui.LINE, 1, 22));
+        int p = Ui.dp(this, 20);
+        card.setPadding(p, p, p, Ui.dp(this, 16));
+        card.addView(Ui.medium(this, getString(R.string.lock_pin_title), 14, Ui.TEXT2));
+        error = Ui.text(this, "", 12, Ui.RED);
+        error.setGravity(Gravity.CENTER);
+        card.addView(error, Ui.top(this, Ui.wrap(), 6));
+        pad = new PinPad(this, this::onPinEntered);
+        card.addView(pad, Ui.top(this, Ui.wrap(), 4));
+        TextView hint = Ui.text(this, getString(lockAll && block == LOCK_ALL ? R.string.lock_pin_hint_resume : R.string.lock_pin_hint), 12, Ui.TEXT3);
+        hint.setGravity(Gravity.CENTER);
+        card.addView(hint, Ui.top(this, Ui.fillWidth(), 10));
+        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(Ui.dp(this, 280), ViewGroup.LayoutParams.WRAP_CONTENT);
+        cardLp.leftMargin = Ui.dp(this, 48);
+        cardLp.gravity = Gravity.CENTER_VERTICAL;
+        page.addView(card, cardLp);
+
+        setContentView(page);
+        pad.focusFirstKey();
+    }
+
+    private String titleFor(int block) {
+        switch (block) {
+            case LOCK_ALL: return getString(R.string.lock_title_lock_all);
             case SCHEDULE: return getString(R.string.lock_title_schedule);
             case QUOTA: return getString(R.string.lock_title_quota);
-            case BLACKLIST: return getString(R.string.lock_title_app_blocked);
-            default: return getString(R.string.lock_title_app_limit);
+            case BLACKLIST: return getString(R.string.lock_title_app_blocked, appName());
+            default: return getString(R.string.lock_title_app_limit, appName());
         }
     }
 
-    private String detailFor() {
-        List<String> lines = new ArrayList<>();
+    private String detailFor(int block) {
         Rules.Settings s = Prefs.loadSettings(this);
-        switch (current()) {
+        switch (block) {
+            case LOCK_ALL:
+                return getString(R.string.lock_detail_lock_all);
             case SCHEDULE: {
                 boolean h24 = DateFormat.is24HourFormat(this);
-                List<Rules.Window> windows = Prefs.isWeekendToday() ? s.weekendWindows : s.weekdayWindows;
-                lines.add(getString(R.string.lock_detail_schedule, Rules.describeWindows(windows, h24)));
-                break;
+                List<Rules.Window> windows = s.windowsOn(Prefs.scheduleDay(this));
+                return getString(R.string.lock_detail_schedule, Rules.describeWindows(windows, h24));
             }
             case QUOTA:
-                lines.add(getString(R.string.lock_detail_quota, s.quotaMinutes));
-                break;
+                return getString(R.string.lock_detail_quota, Ui.limit(this, s.quotaMinutes));
             case BLACKLIST:
-                lines.add(getString(R.string.lock_detail_app_blocked));
-                break;
-            default:
-                if (blockedPackage != null) {
-                    lines.add(getString(R.string.lock_detail_app_limit, Prefs.appLimitMinutes(this, blockedPackage)));
-                }
+                return getString(R.string.lock_detail_app_blocked);
+            default: {
+                int limit = blockedPackage == null ? 0 : Prefs.appLimitMinutes(this, blockedPackage);
+                int used = blockedPackage == null ? 0 : Prefs.appUsedSecondsToday(this, blockedPackage);
+                return getString(R.string.lock_detail_app_limit, Ui.minutes(this, used), Ui.limit(this, limit));
+            }
         }
-        if (count() > 1) lines.add(getString(R.string.lock_blocks_left, count()));
-        lines.add(getString(R.string.lock_enter_pin_hint));
-        return String.join("\n", lines);
     }
 
     private void onPinEntered(String pin) {
-        if (Prefs.checkPin(this, pin)) {
-            showDurationPicker();
-        } else {
+        if (!Prefs.checkPin(this, pin)) {
             error.setText(R.string.lock_wrong_pin);
             pad.reset();
+            return;
         }
+        if (current() == LOCK_ALL) {
+            // "Pause everything" has no length: the PIN simply ends it.
+            Prefs.setLockAll(this, false);
+            afterUnlock();
+            return;
+        }
+        showDurationPicker();
     }
 
     private void showDurationPicker() {
         pad = null;
-        float dp = getResources().getDisplayMetrics().density;
-        LinearLayout page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
+        choosing = true;
+        int block = current();
+        LinearLayout page = Ui.column(this);
         page.setGravity(Gravity.CENTER);
-        page.setBackgroundColor(0xFF0E1420);
+        page.setBackgroundColor(Ui.BG);
+        page.setPadding(Ui.dp(this, 56), Ui.dp(this, 32), Ui.dp(this, 56), Ui.dp(this, 32));
 
-        TextView title = new TextView(this);
-        title.setTextSize(22);
-        title.setTextColor(0xFFFFFFFF);
+        LinearLayout ok = Ui.row(this);
+        ok.setBackground(Ui.round(Ui.GREEN_BG, 999, this));
+        ok.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 6));
+        ok.addView(Ui.icon(this, R.drawable.ic_check, Ui.GREEN, 16));
+        ok.addView(Ui.medium(this, getString(R.string.lock_pin_ok), 13, Ui.GREEN), Ui.left(this, Ui.wrap(), 6));
+        page.addView(ok, Ui.wrap());
+
+        String what;
+        switch (block) {
+            case SCHEDULE: what = getString(R.string.lock_duration_title_schedule); break;
+            case QUOTA: what = getString(R.string.lock_duration_title_quota); break;
+            default: what = getString(R.string.lock_duration_title_app, appName());
+        }
+        TextView title = Ui.bold(this, what, 30, Ui.TEXT);
         title.setGravity(Gravity.CENTER);
-        title.setText(R.string.lock_duration_title);
-        page.addView(title, matchWidthWrap());
+        page.addView(title, Ui.top(this, Ui.wrap(), 16));
 
-        page.addView(durationButton(R.string.lock_duration_15min, 15 * 60_000L), buttonParams(dp));
-        page.addView(durationButton(R.string.lock_duration_1hour, 60 * 60_000L), buttonParams(dp));
-        page.addView(durationButton(scheduleOnly() ? R.string.lock_duration_until_next_window : R.string.lock_duration_until_midnight, -1), buttonParams(dp));
+        List<Integer> all = blocks();
+        String detail = getString(R.string.lock_duration_only, blockName(block));
+        if (all.size() > 1) detail += " " + getString(R.string.lock_duration_next, blockName(all.get(1)));
+        TextView sub = Ui.text(this, detail, 14, Ui.TEXT2);
+        sub.setGravity(Gravity.CENTER);
+        page.addView(sub, Ui.top(this, Ui.wrap(), 10));
+
+        LinearLayout choices = Ui.row(this);
+        View first = durationButton(choices, "15", getString(R.string.lock_unit_minutes), 0, 15 * 60_000L);
+        durationButton(choices, "30", getString(R.string.lock_unit_minutes), 0, 30 * 60_000L);
+        durationButton(choices, "1", getString(R.string.lock_unit_hour), 0, 60 * 60_000L);
+        durationButton(choices, null, getString(block == SCHEDULE ? R.string.lock_duration_until_next_window
+                : R.string.lock_duration_until_midnight), R.drawable.ic_moon, -1);
+        page.addView(choices, Ui.top(this, new LinearLayout.LayoutParams(Ui.dp(this, 640), ViewGroup.LayoutParams.WRAP_CONTENT), 24));
+
+        TextView cancel = Ui.medium(this, getString(R.string.lock_duration_cancel), 13, Ui.TEXT2);
+        cancel.setBackground(Ui.focusCard(this, Ui.BG, 12));
+        cancel.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
+        Ui.focusable(cancel, this::showLock);
+        page.addView(cancel, Ui.top(this, Ui.wrap(), 18));
 
         setContentView(page);
-        page.getChildAt(1).requestFocus();
+        first.requestFocus();
     }
 
-    /** The block being unlocked is the time-of-day schedule: it does not reset at midnight, so the longest
-        unlock runs to the end of the next allowed window instead. The others are daily and end at midnight. */
-    private boolean scheduleOnly() {
-        return current() == SCHEDULE;
+    /** One big choice: a number with its unit under it, or an icon with a label. -1 is "the longest". */
+    private View durationButton(LinearLayout row, String number, String unit, int icon, long durationMillis) {
+        LinearLayout b = Ui.column(this);
+        b.setGravity(Gravity.CENTER);
+        b.setBackground(Ui.focusCard(this, Ui.CARD, 18));
+        b.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
+        if (number != null) b.addView(Ui.bold(this, number, 32, Ui.TEXT));
+        else b.addView(Ui.icon(this, icon, Ui.ACCENT_SOFT, 30));
+        TextView u = Ui.text(this, unit, 13, Ui.TEXT3);
+        u.setGravity(Gravity.CENTER);
+        u.setMaxLines(2);
+        b.addView(u, Ui.top(this, Ui.wrap(), 6));
+        Ui.focusable(b, () -> unlock(durationMillis));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 110), 1f);
+        if (row.getChildCount() > 0) lp.leftMargin = Ui.dp(this, 14);
+        row.addView(b, lp);
+        return b;
     }
 
     private long untilLongest() {
-        if (scheduleOnly()) {
+        if (current() == SCHEDULE) {
             Rules.Settings s = Prefs.loadSettings(this);
             int minutes = Rules.minutesUntilNextWindowEnd(
-                    Prefs.isWeekendToday() ? s.weekendWindows : s.weekdayWindows,
-                    Prefs.isWeekendTomorrow() ? s.weekendWindows : s.weekdayWindows,
+                    s.windowsOn(Prefs.scheduleDay(this)),
+                    s.windowsOn(Prefs.dayTomorrow()),
                     Prefs.nowMinutes());
             if (minutes > 0) return Prefs.millisAtMinutesFromNow(minutes);
         }
         return Prefs.endOfTodayMillis();
-    }
-
-    private LinearLayout.LayoutParams buttonParams(float dp) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = Math.round(12 * dp);
-        return lp;
-    }
-
-    /** durationMillis -1 means "until the next natural reset", at the end of today. */
-    private Button durationButton(int labelRes, long durationMillis) {
-        float dp = getResources().getDisplayMetrics().density;
-        Button b = new Button(this);
-        b.setText(labelRes);
-        b.setTextColor(0xFFFFFFFF);
-        b.setAllCaps(false);
-        b.setBackgroundResource(R.drawable.button_background);
-        b.setMinWidth(Math.round(220 * dp));
-        b.setPadding(Math.round(20 * dp), Math.round(12 * dp), Math.round(20 * dp), Math.round(12 * dp));
-        b.setOnClickListener(v -> unlock(durationMillis));
-        return b;
     }
 
     private void unlock(long durationMillis) {
@@ -289,13 +371,14 @@ public class LockActivity extends Activity {
                 break;
             default:
         }
-        // Only that one block is lifted: if another still applies, it asks for the PIN again, here.
+        afterUnlock();
+    }
+
+    /** Only that one block is lifted: if another still applies, it asks for the PIN again, here. */
+    private void afterUnlock() {
         Rules.Decision d = Prefs.evaluateNow(this, blockedPackage != null ? blockedPackage : "");
         if (d.blocked()) {
-            appBlocked = d.appBlocked;
-            scheduleBlocked = d.scheduleBlocked;
-            quotaBlocked = d.quotaBlocked;
-            appLimitBlocked = d.appLimitBlocked;
+            take(d);
             showLock();
             return;
         }
@@ -325,14 +408,16 @@ public class LockActivity extends Activity {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(launch);
         } else {
-            Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
-            home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(home);
+            goHome();
         }
     }
 
     @Override
     public void onBackPressed() {
+        if (choosing) {
+            showLock();
+            return;
+        }
         goHome();
         finish();
     }
@@ -341,9 +426,5 @@ public class LockActivity extends Activity {
         Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
         home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         startActivity(home);
-    }
-
-    private LinearLayout.LayoutParams matchWidthWrap() {
-        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
     }
 }
